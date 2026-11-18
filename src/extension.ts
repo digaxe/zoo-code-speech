@@ -13,7 +13,7 @@ const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
 const ZOO_ACCEPT_INPUT = "zoo-code.acceptInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
-const AUTO_SEND_SUFFIX = /\s+please\s+send[.!?,;:]*$/i;
+const AUTO_SEND_SUFFIX = /\s+please\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 
 let insertInProgress = false;
@@ -92,17 +92,25 @@ export function activate(context: vscode.ExtensionContext): void {
     try {
       await createProvider().validate();
       directory = await mkdtemp(join(tmpdir(), "zoo-code-speech-"));
-      recorder = new WindowsRecorder(context.extensionPath, (detail) => {
-        if (state === "recording") {
-          state = "processing";
-          updateButtons();
-          void cleanup().catch(reportError).finally(() => {
-            state = "idle";
+      recorder = new WindowsRecorder(
+        context.extensionPath,
+        (detail) => {
+          if (state === "recording") {
+            state = "processing";
             updateButtons();
-            reportError(`Recording stopped unexpectedly: ${detail}`);
-          });
-        }
-      });
+            void cleanup().catch(reportError).finally(() => {
+              state = "idle";
+              updateButtons();
+              reportError(`Recording stopped unexpectedly: ${detail}`);
+            });
+          }
+        },
+        () => {
+          if (state === "recording") {
+            void stopRecording();
+          }
+        },
+      );
       await recorder.start(join(directory, "recording.wav"));
       if (disposed) {
         await cleanup();

@@ -12,6 +12,7 @@ export class WindowsRecorder {
   constructor(
     private readonly extensionPath: string,
     private readonly onUnexpectedExit: (detail: string) => void,
+    private readonly onSilence: () => void,
   ) {}
 
   async start(audioPath: string): Promise<void> {
@@ -24,17 +25,23 @@ export class WindowsRecorder {
     ], { windowsHide: true });
     this.process = child;
     let stderr = "";
-    let stdout = "";
+    let outputBuffer = "";
     let started = false;
     let resolveReady: () => void = () => {};
     const ready = new Promise<void>((resolve) => { resolveReady = resolve; });
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
-      stdout += chunk;
-      if (!started && stdout.split(/\r?\n/).includes("READY")) {
-        started = true;
-        resolveReady();
+      outputBuffer += chunk;
+      const lines = outputBuffer.split(/\r?\n/);
+      outputBuffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (line === "READY" && !started) {
+          started = true;
+          resolveReady();
+        } else if (line === "AUTO_STOP" && started && !this.stopping && !this.disposed) {
+          this.onSilence();
+        }
       }
     });
     child.stderr.on("data", (chunk: string) => { stderr += chunk; });

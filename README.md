@@ -42,8 +42,10 @@ use a multilingual model such as `small`, not `small.en`.
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
-   stop. The text is inserted, not sent, unless you end the utterance with
-   **please send** (case-insensitive; trailing punctuation is allowed).
+   stop. Recording also stops automatically after 5 seconds of quiet following
+   detected audio activity. The text is inserted, not sent, unless you end the
+   utterance with **please send** (case-insensitive; trailing punctuation is
+   allowed), optionally followed by a final Whisper sound annotation in brackets.
 
 The extension uses the Zoo Code command `zoo-code.focusInput` and a paste
 shortcut; it restores the clipboard unless something else changed it meanwhile.
@@ -56,4 +58,6 @@ Audio and transcript files are stored in a temporary directory on the local
 machine and deleted after success or discard. If deletion fails, the extension
 reports the path for manual removal. An abnormal editor or system termination
 may leave temporary files behind. Audio is not sent to any external service.
-Recording is currently Windows-only; cloud providers are not yet implemented.
+Silence is estimated from microphone audio level, so loud background noise can
+delay automatic stopping. Recording is currently Windows-only; cloud providers
+are not yet implemented.
