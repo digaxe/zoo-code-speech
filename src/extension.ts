@@ -13,7 +13,7 @@ const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
 const ZOO_ACCEPT_INPUT = "zoo-code.acceptInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
-const AUTO_SEND_SUFFIX = /\s+please\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
+const AUTO_SEND_SUFFIX = /\s+please[.!?,;:]*\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 
 let insertInProgress = false;
