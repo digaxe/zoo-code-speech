@@ -2,6 +2,8 @@
 
 A VS Code extension that records speech on Windows, transcribes it locally with
 whisper.cpp, and inserts the text into the Zoo Code chat input without sending it.
+If the transcript ends with **please send**, that phrase is removed and the message
+is submitted through Zoo Code.
 The status bar shows **Zoo**, microphone and stop controls between two separators.
 Inactive controls are dimmed.
 
@@ -40,7 +42,8 @@ use a multilingual model such as `small`, not `small.en`.
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
-   stop. The text is inserted, not sent.
+   stop. The text is inserted, not sent, unless you end the utterance with
+   **please send** (case-insensitive; trailing punctuation is allowed).
 
 The extension uses the Zoo Code command `zoo-code.focusInput` and a paste
 shortcut; it restores the clipboard unless something else changed it meanwhile.

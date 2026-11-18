@@ -10,8 +10,10 @@ import { TranscriptionProvider, WhisperCppProvider } from "./transcription";
 const execFileAsync = promisify(execFile);
 
 const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
+const ZOO_ACCEPT_INPUT = "zoo-code.acceptInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
+const AUTO_SEND_SUFFIX = /\s+please\s+send[.!?,;:]*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 
 let insertInProgress = false;
@@ -139,8 +141,15 @@ export function activate(context: vscode.ExtensionContext): void {
         await provider.validate();
         transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
       }
-      if (!await insertIntoZooCodeInput(transcript)) {
+      const prepared = prepareTranscript(transcript);
+      if (!prepared.text) {
+        throw new Error("The transcript is empty.");
+      }
+      if (!await insertIntoZooCodeInput(prepared.text)) {
         throw new Error("The transcript was not inserted. Click stop to retry, or run Zoo Code Speech: Discard Recording.");
+      }
+      if (prepared.shouldSend) {
+        await sendZooCodeInput();
       }
       state = "idle";
       try {
@@ -198,6 +207,17 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 }
 
+function prepareTranscript(transcript: string): { text: string; shouldSend: boolean } {
+  const text = transcript.trim();
+  const suffix = AUTO_SEND_SUFFIX.exec(text);
+  if (!suffix) {
+    return { text, shouldSend: false };
+  }
+
+  const message = text.slice(0, suffix.index).trimEnd();
+  return message ? { text: message, shouldSend: true } : { text, shouldSend: false };
+}
+
 async function insertIntoZooCodeInput(text: string): Promise<boolean> {
   if (insertInProgress) {
     return false;
@@ -235,6 +255,25 @@ async function insertIntoZooCodeInput(text: string): Promise<boolean> {
     return false;
   } finally {
     insertInProgress = false;
+  }
+}
+
+async function sendZooCodeInput(): Promise<void> {
+  try {
+    const commands = await vscode.commands.getCommands(true);
+    if (!commands.includes(ZOO_ACCEPT_INPUT)) {
+      void vscode.window.showWarningMessage(
+        "The text was inserted, but Zoo Code's send command is unavailable. Send it manually.",
+      );
+      return;
+    }
+
+    await vscode.commands.executeCommand(ZOO_ACCEPT_INPUT);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    void vscode.window.showWarningMessage(
+      `The text was inserted, but could not be sent automatically. Send it manually. ${detail}`,
+    );
   }
 }
 
