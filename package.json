@@ -1,0 +1,36 @@
+{
+  "name": "zoo-code-speech",
+  "displayName": "Zoo Code Speech",
+  "description": "Insert fixed text into the existing Zoo Code chat input.",
+  "version": "0.0.1",
+  "publisher": "digaxe",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "zooCodeSpeech.open",
+        "title": "Zoo Code Speech: Start / finish recording",
+        "icon": "$(mic)"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.6",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.6.3"
+  }
+}
