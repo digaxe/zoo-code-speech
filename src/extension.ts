@@ -1,48 +1,204 @@
 import { execFile } from "child_process";
+import { mkdtemp, rm } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
+import { WindowsRecorder } from "./recorder";
+import { TranscriptionProvider, WhisperCppProvider } from "./transcription";
 
 const execFileAsync = promisify(execFile);
 
-const INSERT_TEXT = "What day is it today?";
 const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
-const LISTEN_LABEL = "$(mic) Zoo Listen";
-const RECORD_LABEL = "$(mic) Zoo Record";
+const START_RECORDING = "zooCodeSpeech.startRecording";
+const STOP_RECORDING = "zooCodeSpeech.stopRecording";
+const disabledColor = new vscode.ThemeColor("disabledForeground");
 
 let insertInProgress = false;
-let isRecording = false;
 
 export function activate(context: vscode.ExtensionContext): void {
-  const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-  statusBarItem.name = "Zoo Code Speech";
-  updateStatusBarItem(statusBarItem);
-  statusBarItem.command = "zooCodeSpeech.open";
-  statusBarItem.show();
+  type State = "idle" | "starting" | "recording" | "processing" | "retry";
+  let state: State = "idle";
+  let recorder: WindowsRecorder | undefined;
+  let directory: string | undefined;
+  let transcript: string | undefined;
+  let disposed = false;
+  const alignment = vscode.StatusBarAlignment.Right;
+  // VS Code keeps same-priority items from this extension in the order they are shown.
+  const priority = 100;
+  const leftSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.leftSeparator", alignment, priority);
+  const recordButton = vscode.window.createStatusBarItem("zooCodeSpeech.record", alignment, priority);
+  const stopButton = vscode.window.createStatusBarItem("zooCodeSpeech.stop", alignment, priority);
+  const rightSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.rightSeparator", alignment, priority);
+  leftSeparator.name = "Zoo: Left Separator";
+  rightSeparator.name = "Zoo: Right Separator";
+  for (const separator of [leftSeparator, rightSeparator]) {
+    separator.text = "|";
+    separator.color = disabledColor;
+    separator.accessibilityInformation = { label: "Zoo controls separator", role: "separator" };
+  }
+  recordButton.name = "Zoo: Start Recording";
+  recordButton.text = "Zoo $(mic)";
+  stopButton.name = "Zoo: Stop Recording";
+  stopButton.text = "$(debug-stop)";
 
-  const openCommand = vscode.commands.registerCommand("zooCodeSpeech.open", async () => {
-    if (!isRecording) {
-      isRecording = true;
-      updateStatusBarItem(statusBarItem);
+  function updateButtons(): void {
+    recordButton.command = state === "idle" ? START_RECORDING : undefined;
+    recordButton.color = state === "idle" ? undefined : disabledColor;
+    recordButton.tooltip = state === "idle" ? "Start recording" : `Zoo Code Speech: ${state}`;
+    stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
+    stopButton.color = stopButton.command ? undefined : disabledColor;
+    stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
+      state === "retry" ? "Retry transcription or insertion" : "Start recording first";
+  }
+
+  async function cleanup(): Promise<void> {
+    recorder?.dispose();
+    recorder = undefined;
+    const path = directory;
+    directory = undefined;
+    transcript = undefined;
+    if (path) {
+      try {
+        await rm(path, { recursive: true, force: true });
+      } catch (error) {
+        throw new Error(`Could not remove temporary recording at ${path}: ${String(error)}`);
+      }
+    }
+  }
+
+  function reportError(error: unknown): void {
+    const detail = error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(`Zoo Code Speech: ${detail}`);
+  }
+
+  function createProvider(): TranscriptionProvider {
+    const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+    return new WhisperCppProvider(
+      config.get<string>("whisperExecutable", "whisper-cli.exe"),
+      config.get<string>("whisperModel", ""),
+      config.get<string>("language", "auto"),
+    );
+  }
+
+  async function startRecording(): Promise<void> {
+    if (state !== "idle") {
       return;
     }
-
-    if (await insertIntoZooCodeInput()) {
-      isRecording = false;
-      updateStatusBarItem(statusBarItem);
+    state = "starting";
+    updateButtons();
+    try {
+      await createProvider().validate();
+      directory = await mkdtemp(join(tmpdir(), "zoo-code-speech-"));
+      recorder = new WindowsRecorder(context.extensionPath, (detail) => {
+        if (state === "recording") {
+          state = "processing";
+          updateButtons();
+          void cleanup().catch(reportError).finally(() => {
+            state = "idle";
+            updateButtons();
+            reportError(`Recording stopped unexpectedly: ${detail}`);
+          });
+        }
+      });
+      await recorder.start(join(directory, "recording.wav"));
+      if (disposed) {
+        await cleanup();
+        return;
+      }
+      state = "recording";
+    } catch (error) {
+      try {
+        await cleanup();
+      } catch (cleanupError) {
+        reportError(cleanupError);
+      }
+      state = "idle";
+      reportError(error);
     }
-  });
+    updateButtons();
+  }
 
-  context.subscriptions.push(statusBarItem, openCommand);
+  async function stopRecording(): Promise<void> {
+    if (state !== "recording" && state !== "retry") {
+      return;
+    }
+    const wasRecording = state === "recording";
+    state = "processing";
+    updateButtons();
+    try {
+      if (wasRecording) {
+        await recorder!.stop();
+        recorder = undefined;
+      }
+      if (!directory) {
+        throw new Error("Recording session is unavailable.");
+      }
+      if (!transcript) {
+        const provider = createProvider();
+        await provider.validate();
+        transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
+      }
+      if (!await insertIntoZooCodeInput(transcript)) {
+        throw new Error("The transcript was not inserted. Click stop to retry, or run Zoo Code Speech: Discard Recording.");
+      }
+      state = "idle";
+      try {
+        await cleanup();
+      } catch (error) {
+        reportError(error);
+      }
+    } catch (error) {
+      if (wasRecording && recorder) {
+        try {
+          await cleanup();
+        } catch (cleanupError) {
+          reportError(cleanupError);
+        }
+        state = "idle";
+      } else {
+        state = "retry";
+      }
+      reportError(error);
+    } finally {
+      updateButtons();
+    }
+  }
+
+  async function discardRecording(): Promise<void> {
+    if (state !== "retry") {
+      return;
+    }
+    state = "processing";
+    updateButtons();
+    try {
+      await cleanup();
+      state = "idle";
+    } catch (error) {
+      state = "retry";
+      reportError(error);
+    }
+    updateButtons();
+  }
+
+  const items = [leftSeparator, recordButton, stopButton, rightSeparator];
+  context.subscriptions.push(
+    ...items,
+    { dispose: () => { disposed = true; recorder?.dispose(); void cleanup().catch(reportError); } },
+    vscode.commands.registerCommand(START_RECORDING, startRecording),
+    vscode.commands.registerCommand(STOP_RECORDING, stopRecording),
+    vscode.commands.registerCommand("zooCodeSpeech.discardRecording", discardRecording),
+    vscode.commands.registerCommand("zooCodeSpeech.open", () =>
+      state === "idle" ? startRecording() : stopRecording(),
+    ),
+  );
+  updateButtons();
+  for (const item of items) {
+    item.show();
+  }
 }
 
-function updateStatusBarItem(statusBarItem: vscode.StatusBarItem): void {
-  statusBarItem.text = isRecording ? RECORD_LABEL : LISTEN_LABEL;
-  statusBarItem.tooltip = isRecording
-    ? "Click to insert the text into Zoo Code"
-    : "Click to switch to Zoo Record";
-}
-
-async function insertIntoZooCodeInput(): Promise<boolean> {
+async function insertIntoZooCodeInput(text: string): Promise<boolean> {
   if (insertInProgress) {
     return false;
   }
@@ -59,7 +215,7 @@ async function insertIntoZooCodeInput(): Promise<boolean> {
     }
 
     const previousClipboard = await vscode.env.clipboard.readText();
-    await vscode.env.clipboard.writeText(INSERT_TEXT);
+    await vscode.env.clipboard.writeText(text);
 
     try {
       await vscode.commands.executeCommand(ZOO_FOCUS_INPUT);
@@ -68,7 +224,7 @@ async function insertIntoZooCodeInput(): Promise<boolean> {
       await sleep(400);
     } finally {
       const currentClipboard = await vscode.env.clipboard.readText();
-      if (currentClipboard === INSERT_TEXT) {
+      if (currentClipboard === text) {
         await vscode.env.clipboard.writeText(previousClipboard);
       }
     }
