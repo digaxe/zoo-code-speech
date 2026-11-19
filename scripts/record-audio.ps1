@@ -12,6 +12,9 @@ public static class AudioCapture {
     private const uint CallbackFunction = 0x00030000;
     private const uint WaveFormatPcm = 1;
     private const uint WaveDataMessage = 0x3c0;
+    private const int MmsysErrBadDeviceId = 2;
+    private const int MmsysErrAllocated = 4;
+    private const int MmsysErrNoDriver = 6;
     private const int BufferBytes = 3200;
     private const int BufferCount = 3;
     private const double ActivityRmsThreshold = 500;
@@ -81,7 +84,14 @@ public static class AudioCapture {
             BitsPerSample = 16,
             ExtraSize = 0
         };
-        Check(waveInOpen(out device, WaveMapper, ref format, Callback, IntPtr.Zero, CallbackFunction), "open microphone");
+        int openResult = waveInOpen(out device, WaveMapper, ref format, Callback, IntPtr.Zero, CallbackFunction);
+        if (openResult == MmsysErrBadDeviceId || openResult == MmsysErrNoDriver) {
+            throw new InvalidOperationException("No microphone was found. Connect a microphone, make sure it is enabled in Windows sound settings, and try again.");
+        }
+        if (openResult == MmsysErrAllocated) {
+            throw new InvalidOperationException("The microphone is in use by another application. Close that application and try again.");
+        }
+        Check(openResult, "open microphone");
         try {
             uint headerSize = (uint)Marshal.SizeOf(typeof(WaveHeader));
             for (int i = 0; i < Headers.Length; i++) {
@@ -237,7 +247,11 @@ try {
     }
     [AudioCapture]::Save($AudioPath)
 } catch {
-    [Console]::Error.WriteLine($_.Exception.Message)
+    $failure = $_.Exception
+    while ($failure.InnerException) {
+        $failure = $failure.InnerException
+    }
+    [Console]::Error.WriteLine($failure.Message)
     exit 1
 } finally {
     [AudioCapture]::Dispose()
