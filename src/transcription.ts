@@ -48,3 +48,63 @@ export class WhisperCppProvider implements TranscriptionProvider {
     return text;
   }
 }
+
+const GROQ_TRANSCRIPTION_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
+const GROQ_TIMEOUT_MS = 120_000;
+
+export class GroqProvider implements TranscriptionProvider {
+  constructor(
+    private readonly apiKey: string,
+    private readonly model: string,
+    private readonly language: string,
+  ) {}
+
+  async validate(): Promise<void> {
+    if (!this.apiKey.trim()) {
+      throw new Error("Set the Groq API key with Zoo Code Speech: Set Groq API Key.");
+    }
+    if (!this.model.trim()) {
+      throw new Error("Set Zoo Code Speech: Groq Model in Settings.");
+    }
+  }
+
+  async transcribe(audioPath: string): Promise<string> {
+    const form = new FormData();
+    form.append("file", new Blob([await readFile(audioPath)], { type: "audio/wav" }), "recording.wav");
+    form.append("model", this.model);
+    form.append("response_format", "json");
+    form.append("temperature", "0");
+    const language = this.language.trim();
+    if (language && language !== "auto") {
+      form.append("language", language);
+    }
+
+    const response = await fetch(GROQ_TRANSCRIPTION_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.apiKey.trim()}` },
+      body: form,
+      signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw new Error(await groqErrorMessage(response));
+    }
+
+    const body = (await response.json()) as { text?: unknown };
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text) {
+      throw new Error("Groq returned an empty transcript. Check the microphone and try again.");
+    }
+    return text;
+  }
+}
+
+async function groqErrorMessage(response: Response): Promise<string> {
+  let detail = "";
+  try {
+    const body = (await response.json()) as { error?: { message?: unknown } };
+    detail = typeof body.error?.message === "string" ? body.error.message : "";
+  } catch {
+    detail = "";
+  }
+  return `Groq transcription failed (HTTP ${response.status})${detail ? `: ${detail}` : "."}`;
+}

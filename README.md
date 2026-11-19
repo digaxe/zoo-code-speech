@@ -1,20 +1,26 @@
 # Zoo Code Speech
 
-A VS Code extension that records speech on Windows, transcribes it locally with
-whisper.cpp, and inserts the text into the Zoo Code chat input without sending it.
+A VS Code extension that records speech on Windows, transcribes it with
+whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the Zoo Code chat input without sending it.
 If the transcript ends with **please send**, that phrase is removed and the message
 is submitted through Zoo Code.
 The status bar shows **Zoo**, microphone and stop controls between two separators.
-Inactive controls are dimmed.
+Inactive controls are dimmed. Hovering over **Zoo** opens a panel with the current
+status, the Whisper model, language and executable, buttons for the actions that
+apply to the current state (start, finish, retry, discard), and a link to settings.
 
 ## Requirements
 
 - Windows desktop VS Code or Cursor, with Zoo Code installed.
 - A microphone enabled in Windows privacy settings. The Windows waveform-audio
   input is used; change the input device in Windows if necessary.
-- A local `whisper-cli.exe` and a multilingual whisper.cpp GGML model. Neither
-  is bundled with the extension. The recommended starting model is `small`;
-  it requires a download of approximately 466 MiB.
+- A transcription provider, either:
+  - a local `whisper-cli.exe` and a multilingual whisper.cpp GGML model (default
+    provider). Neither is bundled with the extension. The recommended starting
+    model is `small`; it requires a download of approximately 466 MiB.
+  - or a Groq API key, for the **Groq** provider. Audio is uploaded to Groq for
+    transcription. Groq limits uploads to 25 MB per request on the free tier,
+    which is roughly 13 minutes of recorded audio.
 
 For example, build the CLI using Git, CMake and the Visual Studio C++ build
 tools, and download the model using the official script:
@@ -35,10 +41,14 @@ use a multilingual model such as `small`, not `small.en`.
 
 1. Run `npm install` in this extension folder and press F5 to open an Extension
    Development Host. Alternatively, package and install the extension.
-2. In VS Code settings, set **Zoo Code Speech: Whisper Executable** to the full
+2. Choose **Zoo Code Speech: Provider** (`whisperCpp` by default, or `groq`).
+   For whisper.cpp, set **Zoo Code Speech: Whisper Executable** to the full
    path of `whisper-cli.exe` (normally `build\bin\Release\whisper-cli.exe`), or
-   put it on PATH. Set **Zoo Code Speech: Whisper Model** to the full path of
-   `models\ggml-small.bin`.
+   put it on PATH, and set **Zoo Code Speech: Whisper Model** to the full path of
+   `models\ggml-small.bin`. For Groq, run **Zoo Code Speech: Set Groq API Key**
+   and enter your key; it is stored in VS Code secret storage, not in settings.
+   Choose the model with **Zoo Code Speech: Groq Model** (`whisper-large-v3-turbo`
+   by default, or `whisper-large-v3`).
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
@@ -57,7 +67,8 @@ them instead. Settings can be corrected before retrying transcription.
 Audio and transcript files are stored in a temporary directory on the local
 machine and deleted after success or discard. If deletion fails, the extension
 reports the path for manual removal. An abnormal editor or system termination
-may leave temporary files behind. Audio is not sent to any external service.
+may leave temporary files behind. With the whisper.cpp provider, audio is not
+sent to any external service. With the Groq provider, the recorded audio is sent
+to Groq over HTTPS for transcription, and Groq's data handling policies apply.
 Silence is estimated from microphone audio level, so loud background noise can
-delay automatic stopping. Recording is currently Windows-only; cloud providers
-are not yet implemented.
+delay automatic stopping. Recording is currently Windows-only.

@@ -26,11 +26,38 @@
       {
         "command": "zooCodeSpeech.discardRecording",
         "title": "Zoo Code Speech: Discard recording after an error"
+      },
+      {
+        "command": "zooCodeSpeech.openSettings",
+        "title": "Zoo Code Speech: Open settings",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "zooCodeSpeech.setGroqApiKey",
+        "title": "Zoo Code Speech: Set Groq API Key"
       }
     ],
     "configuration": {
       "title": "Zoo Code Speech",
       "properties": {
+        "zooCodeSpeech.provider": {
+          "type": "string",
+          "enum": ["whisperCpp", "groq"],
+          "enumDescriptions": [
+            "Transcribe locally with whisper.cpp. Audio stays on this machine.",
+            "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
+          ],
+          "default": "whisperCpp",
+          "scope": "application",
+          "description": "Speech-to-text provider."
+        },
+        "zooCodeSpeech.groqModel": {
+          "type": "string",
+          "enum": ["whisper-large-v3-turbo", "whisper-large-v3"],
+          "default": "whisper-large-v3-turbo",
+          "scope": "application",
+          "description": "Groq Whisper model used when the provider is groq."
+        },
         "zooCodeSpeech.whisperExecutable": {
           "type": "string",
           "default": "whisper-cli.exe",

@@ -1,11 +1,11 @@
 import { execFile } from "child_process";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
-import { join } from "path";
+import { basename, join } from "path";
 import { promisify } from "util";
 import * as vscode from "vscode";
 import { WindowsRecorder } from "./recorder";
-import { TranscriptionProvider, WhisperCppProvider } from "./transcription";
+import { GroqProvider, TranscriptionProvider, WhisperCppProvider } from "./transcription";
 
 const execFileAsync = promisify(execFile);
 
@@ -13,13 +13,26 @@ const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
 const ZOO_ACCEPT_INPUT = "zoo-code.acceptInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
+const DISCARD_RECORDING = "zooCodeSpeech.discardRecording";
+const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
+const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
+const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const AUTO_SEND_SUFFIX = /\s+please[.!?,;:]*\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
+
+type State = "idle" | "starting" | "recording" | "processing" | "retry";
+
+const STATE_STATUS: Record<State, string> = {
+  idle: "$(check) Ready",
+  starting: "$(loading~spin) Starting microphone",
+  recording: "$(record) Recording",
+  processing: "$(loading~spin) Transcribing",
+  retry: "$(warning) Transcription or insertion failed",
+};
 
 let insertInProgress = false;
 
 export function activate(context: vscode.ExtensionContext): void {
-  type State = "idle" | "starting" | "recording" | "processing" | "retry";
   let state: State = "idle";
   let recorder: WindowsRecorder | undefined;
   let directory: string | undefined;
@@ -47,7 +60,7 @@ export function activate(context: vscode.ExtensionContext): void {
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
     recordButton.color = state === "idle" ? undefined : disabledColor;
-    recordButton.tooltip = state === "idle" ? "Start recording" : `Zoo Code Speech: ${state}`;
+    recordButton.tooltip = buildPanel(state);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
@@ -74,8 +87,15 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showErrorMessage(`Zoo Code Speech: ${detail}`);
   }
 
-  function createProvider(): TranscriptionProvider {
+  async function createProvider(): Promise<TranscriptionProvider> {
     const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+    if (config.get<string>("provider", "whisperCpp") === "groq") {
+      return new GroqProvider(
+        (await context.secrets.get(GROQ_API_KEY_SECRET)) ?? "",
+        config.get<string>("groqModel", "whisper-large-v3-turbo"),
+        config.get<string>("language", "auto"),
+      );
+    }
     return new WhisperCppProvider(
       config.get<string>("whisperExecutable", "whisper-cli.exe"),
       config.get<string>("whisperModel", ""),
@@ -90,7 +110,7 @@ export function activate(context: vscode.ExtensionContext): void {
     state = "starting";
     updateButtons();
     try {
-      await createProvider().validate();
+      await (await createProvider()).validate();
       directory = await mkdtemp(join(tmpdir(), "zoo-code-speech-"));
       recorder = new WindowsRecorder(
         context.extensionPath,
@@ -145,7 +165,7 @@ export function activate(context: vscode.ExtensionContext): void {
         throw new Error("Recording session is unavailable.");
       }
       if (!transcript) {
-        const provider = createProvider();
+        const provider = await createProvider();
         await provider.validate();
         transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
       }
@@ -204,15 +224,74 @@ export function activate(context: vscode.ExtensionContext): void {
     { dispose: () => { disposed = true; recorder?.dispose(); void cleanup().catch(reportError); } },
     vscode.commands.registerCommand(START_RECORDING, startRecording),
     vscode.commands.registerCommand(STOP_RECORDING, stopRecording),
-    vscode.commands.registerCommand("zooCodeSpeech.discardRecording", discardRecording),
+    vscode.commands.registerCommand(DISCARD_RECORDING, discardRecording),
+    vscode.commands.registerCommand(OPEN_SETTINGS, () =>
+      vscode.commands.executeCommand("workbench.action.openSettings", "zooCodeSpeech"),
+    ),
+    vscode.commands.registerCommand(SET_GROQ_API_KEY, async () => {
+      const key = await vscode.window.showInputBox({
+        prompt: "Groq API key (stored in VS Code secret storage)",
+        password: true,
+        ignoreFocusOut: true,
+      });
+      if (key?.trim()) {
+        await context.secrets.store(GROQ_API_KEY_SECRET, key.trim());
+        void vscode.window.showInformationMessage("Zoo Code Speech: Groq API key saved.");
+      }
+    }),
     vscode.commands.registerCommand("zooCodeSpeech.open", () =>
       state === "idle" ? startRecording() : stopRecording(),
     ),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration("zooCodeSpeech")) {
+        updateButtons();
+      }
+    }),
   );
   updateButtons();
   for (const item of items) {
     item.show();
   }
+}
+
+function buildPanel(state: State): vscode.MarkdownString {
+  const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+  const usesGroq = config.get<string>("provider", "whisperCpp") === "groq";
+  const executable = config.get<string>("whisperExecutable", "whisper-cli.exe").trim();
+  const model = usesGroq
+    ? config.get<string>("groqModel", "whisper-large-v3-turbo").trim()
+    : config.get<string>("whisperModel", "").trim();
+  const language = config.get<string>("language", "auto").trim() || "auto";
+
+  const actions: string[] = [];
+  if (state === "idle") {
+    actions.push(`[$(mic) Start recording](command:${START_RECORDING})`);
+  } else if (state === "recording") {
+    actions.push(`[$(debug-stop) Finish and transcribe](command:${STOP_RECORDING})`);
+  } else if (state === "retry") {
+    actions.push(`[$(refresh) Retry](command:${STOP_RECORDING})`);
+    actions.push(`[$(trash) Discard recording](command:${DISCARD_RECORDING})`);
+  }
+  actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
+
+  const panel = new vscode.MarkdownString("", true);
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS] };
+  panel.supportThemeIcons = true;
+  panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
+  panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);
+  panel.appendMarkdown(`---\n\n`);
+  panel.appendMarkdown(`**Provider:** ${usesGroq ? "Groq (cloud)" : "Whisper.cpp (local)"}\n\n`);
+  if (usesGroq) {
+    panel.appendMarkdown(`**Model:** ${model ? `\`${model}\`` : "_not set_"}\n\n`);
+  } else {
+    panel.appendMarkdown(`**Model:** ${model ? `\`${basename(model)}\`` : "_not set_"}\n\n`);
+    panel.appendMarkdown(`**Executable:** \`${executable ? basename(executable) : "_not set_"}\`\n\n`);
+  }
+  panel.appendMarkdown(`**Language:** \`${language}\`\n\n`);
+  panel.appendMarkdown(`---\n\n`);
+  panel.appendMarkdown(actions.map((action) => `- ${action}`).join("\n"));
+  panel.appendMarkdown(`\n\n_Say **please send** at the end of an utterance to submit it to Zoo Code._`);
+  return panel;
 }
 
 function prepareTranscript(transcript: string): { text: string; shouldSend: boolean } {
