@@ -3,6 +3,7 @@ param([Parameter(Mandatory = $true)][string]$AudioPath)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -121,7 +122,14 @@ public static class AudioCapture {
                     var data = new byte[length];
                     Marshal.Copy(header.Data, data, 0, length);
                     Pcm.Write(data, 0, length);
-                    if (GetRms(data) >= ActivityRmsThreshold) {
+                    double rms = GetRms(data);
+                    lock (OutputGate) {
+                        if (!stopping) {
+                            Console.Out.WriteLine("LEVEL " + GetLevel(rms).ToString("0.000", CultureInfo.InvariantCulture));
+                            Console.Out.Flush();
+                        }
+                    }
+                    if (rms >= ActivityRmsThreshold) {
                         activityDetected = true;
                         lastActivity = DateTime.UtcNow;
                     } else if (activityDetected && !autoStopSent &&
@@ -154,6 +162,12 @@ public static class AudioCapture {
             sum += (double)sample * sample;
         }
         return Math.Sqrt(sum / samples);
+    }
+
+    private static double GetLevel(double rms) {
+        // Maps -50 dBFS..-15 dBFS to 0..1 so quiet room noise stays low and speech fills the meter.
+        double decibels = 20 * Math.Log10(Math.Max(rms, 1) / 32768.0);
+        return Math.Max(0, Math.Min(1, (decibels + 50) / 35));
     }
 
     public static void Save(string path) {

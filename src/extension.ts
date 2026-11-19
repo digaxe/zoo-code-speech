@@ -19,8 +19,19 @@ const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const AUTO_SEND_SUFFIX = /\s+please[.!?,;:]*\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
+// Smoothed levels below QUIET_LEVEL show the plain mic icon. Levels from QUIET_LEVEL to FULL_LEVEL
+// brighten the icon step by step, and anything above FULL_LEVEL is fully bright.
+const QUIET_LEVEL = 0.2;
+const FULL_LEVEL = 0.8;
+// Envelope follower time constants: rise fast so speech shows at once, fall slowly so the icon does not blink between words.
+const LEVEL_ATTACK_MS = 60;
+const LEVEL_RELEASE_MS = 350;
 
 type State = "idle" | "starting" | "recording" | "processing" | "retry";
+
+// RGB endpoints for the icon, dim to bright. Light themes need darker endpoints to stay readable.
+const DARK_THEME_MIC_RANGE: [number[], number[]] = [[0x6b, 0x6b, 0x6b], [0xff, 0xff, 0xff]];
+const LIGHT_THEME_MIC_RANGE: [number[], number[]] = [[0xa6, 0xa6, 0xa6], [0x1e, 0x1e, 0x1e]];
 
 const STATE_STATUS: Record<State, string> = {
   idle: "$(check) Ready",
@@ -38,6 +49,8 @@ export function activate(context: vscode.ExtensionContext): void {
   let directory: string | undefined;
   let transcript: string | undefined;
   let disposed = false;
+  let micLevelValue = 0;
+  let micLevelAt = 0;
   const alignment = vscode.StatusBarAlignment.Right;
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
@@ -53,18 +66,36 @@ export function activate(context: vscode.ExtensionContext): void {
     separator.accessibilityInformation = { label: "Zoo controls separator", role: "separator" };
   }
   recordButton.name = "Zoo: Start Recording";
-  recordButton.text = "Zoo $(mic)";
   stopButton.name = "Zoo: Stop Recording";
   stopButton.text = "$(debug-stop)";
 
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
-    recordButton.color = state === "idle" ? undefined : disabledColor;
+    updateMicIndicator();
     recordButton.tooltip = buildPanel(state);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
       state === "retry" ? "Retry transcription or insertion" : "Start recording first";
+  }
+
+  function updateMicIndicator(): void {
+    if (state === "recording" && levelMeterEnabled()) {
+      recordButton.text = micLevelValue < QUIET_LEVEL ? "Zoo $(mic)" : "Zoo $(mic-filled)";
+      recordButton.color = micLevelColor(micLevelValue);
+    } else {
+      recordButton.text = "Zoo $(mic)";
+      recordButton.color = state === "idle" ? undefined : disabledColor;
+    }
+  }
+
+  function updateMicLevel(level: number): void {
+    const now = Date.now();
+    const elapsed = now - micLevelAt;
+    micLevelAt = now;
+    const timeConstant = level > micLevelValue ? LEVEL_ATTACK_MS : LEVEL_RELEASE_MS;
+    micLevelValue += (level - micLevelValue) * (1 - Math.exp(-elapsed / timeConstant));
+    updateMicIndicator();
   }
 
   async function cleanup(): Promise<void> {
@@ -130,12 +161,19 @@ export function activate(context: vscode.ExtensionContext): void {
             void stopRecording();
           }
         },
+        (level) => {
+          if (state === "recording" && levelMeterEnabled()) {
+            updateMicLevel(level);
+          }
+        },
       );
       await recorder.start(join(directory, "recording.wav"));
       if (disposed) {
         await cleanup();
         return;
       }
+      micLevelValue = 0;
+      micLevelAt = 0;
       state = "recording";
     } catch (error) {
       try {
@@ -252,6 +290,19 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const item of items) {
     item.show();
   }
+}
+
+function levelMeterEnabled(): boolean {
+  return vscode.workspace.getConfiguration("zooCodeSpeech").get<boolean>("showLevelMeter", true);
+}
+
+function micLevelColor(level: number): string {
+  const kind = vscode.window.activeColorTheme.kind;
+  const isLight = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
+  const [dim, bright] = isLight ? LIGHT_THEME_MIC_RANGE : DARK_THEME_MIC_RANGE;
+  const t = Math.min(1, Math.max(0, (level - QUIET_LEVEL) / (FULL_LEVEL - QUIET_LEVEL)));
+  const channels = dim.map((from, i) => Math.round(from + (bright[i] - from) * t));
+  return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function buildPanel(state: State): vscode.MarkdownString {

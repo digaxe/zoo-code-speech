@@ -13,6 +13,7 @@ export class WindowsRecorder {
     private readonly extensionPath: string,
     private readonly onUnexpectedExit: (detail: string) => void,
     private readonly onSilence: () => void,
+    private readonly onLevel: (level: number) => void = () => {},
   ) {}
 
   async start(audioPath: string): Promise<void> {
@@ -41,6 +42,11 @@ export class WindowsRecorder {
           resolveReady();
         } else if (line === "AUTO_STOP" && started && !this.stopping && !this.disposed) {
           this.onSilence();
+        } else if (line.startsWith("LEVEL ") && started && !this.stopping && !this.disposed) {
+          const level = Number(line.slice("LEVEL ".length));
+          if (Number.isFinite(level)) {
+            this.onLevel(Math.min(1, Math.max(0, level)));
+          }
         }
       }
     });

@@ -75,6 +75,12 @@
           "default": "auto",
           "scope": "application",
           "description": "Whisper input language code, such as bs, hr, sr or en; use auto for detection."
+        },
+        "zooCodeSpeech.showLevelMeter": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Brighten the microphone icon in the status bar with the live input level while recording."
         }
       }
     }

@@ -5,6 +5,7 @@ whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the Zoo
 If the transcript ends with **please send**, that phrase is removed and the message
 is submitted through Zoo Code.
 The status bar shows **Zoo**, microphone and stop controls between two separators.
+While recording, the microphone icon gets brighter smoothly as the input gets louder, from dim when quiet to full brightness when loud. The icon keeps the same width, so the status bar does not shift. Turn this off with the `zooCodeSpeech.showLevelMeter` setting.
 Inactive controls are dimmed. Hovering over **Zoo** opens a panel with the current
 status, the Whisper model, language and executable, buttons for the actions that
 apply to the current state (start, finish, retry, discard), and a link to settings.
