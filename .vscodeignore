@@ -1,5 +1,12 @@
 .vscode/**
 src/**
+tests/**
 tsconfig.json
 node_modules/**
 **/*.map
+.gitignore
+AGENTS.md
+install.ps1
+localignore/**
+.github/**
+*.vsix

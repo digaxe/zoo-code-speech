@@ -1,7 +1,10 @@
-param([Parameter(Mandatory = $true)][string]$AudioPath)
+param(
+    [Parameter(Mandatory = $true)][string]$AudioPath,
+    [Parameter(Mandatory = $false)][int]$SilenceSeconds = 5
+)
 
 $ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
+Add-Type -TypeDefinition @"
 using System;
 using System.Globalization;
 using System.IO;
@@ -19,7 +22,7 @@ public static class AudioCapture {
     private const int BufferBytes = 3200;
     private const int BufferCount = 3;
     private const double ActivityRmsThreshold = 500;
-    private const double SilenceSeconds = 5;
+    private const double SilenceSeconds = $SilenceSeconds;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WaveFormat {
@@ -250,7 +253,7 @@ public static class AudioCapture {
         FreeBuffers();
     }
 }
-'@
+"@
 
 try {
     [AudioCapture]::Start()

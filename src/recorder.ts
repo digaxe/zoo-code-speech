@@ -14,6 +14,7 @@ export class WindowsRecorder {
     private readonly onUnexpectedExit: (detail: string) => void,
     private readonly onSilence: () => void,
     private readonly onLevel: (level: number) => void = () => {},
+    private readonly silenceTimeoutSeconds: number = 5,
   ) {}
 
   async start(audioPath: string): Promise<void> {
@@ -23,6 +24,7 @@ export class WindowsRecorder {
     const child = spawn("powershell.exe", [
       "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
       "-File", join(this.extensionPath, "scripts", "record-audio.ps1"), audioPath,
+      String(this.silenceTimeoutSeconds),
     ], { windowsHide: true });
     this.process = child;
     let stderr = "";

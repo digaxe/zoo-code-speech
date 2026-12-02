@@ -1,14 +1,18 @@
 # Zoo Code Speech
 
 A VS Code extension that records speech on Windows, transcribes it with
-whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the Zoo Code chat input without sending it.
-If the transcript ends with **please send**, that phrase is removed and the message
-is submitted through Zoo Code.
-The status bar shows a microphone level icon, the **Zoo** button and the stop control between two separators.
-While recording, the microphone icon brightens smoothly as the input gets louder, from dim when quiet to full brightness when loud. The **Zoo** text stays fixed, so its hover panel remains stable. Turn the level display off with the `zooCodeSpeech.showLevelMeter` setting.
-Inactive controls are dimmed. Hovering over **Zoo** opens a panel with the current
-status, the Whisper model, language and executable, buttons for the actions that
-apply to the current state (start, finish, retry, discard), and a link to settings.
+whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the
+Zoo Code chat input without sending it.
+The status bar shows a microphone level icon, the **Zoo** button and the stop
+control between two separators.
+While recording, the microphone icon brightens smoothly as the input gets
+louder, from dim when quiet to full brightness when loud. The **Zoo** text stays
+fixed, so its hover panel remains stable. Turn the level display off with the
+`zooCodeSpeech.showLevelMeter` setting.
+Inactive controls are dimmed. Hovering over **Zoo** opens a panel with the
+current status, the Whisper model, language and executable, buttons for the
+actions that apply to the current state (start, finish, retry, discard), and a
+link to settings.
 
 ## Requirements
 
@@ -40,23 +44,23 @@ use a multilingual model such as `small`, not `small.en`.
 
 ## Getting started
 
-1. Run `npm install` in this extension folder and press F5 to open an Extension
-   Development Host. Alternatively, package and install the extension.
+1. Install the extension from the VS Code Marketplace (or package and install it
+   manually as described below).
 2. Choose **Zoo Code Speech: Provider** (`whisperCpp` by default, or `groq`).
    For whisper.cpp, set **Zoo Code Speech: Whisper Executable** to the full
    path of `whisper-cli.exe` (normally `build\bin\Release\whisper-cli.exe`), or
    put it on PATH, and set **Zoo Code Speech: Whisper Model** to the full path of
    `models\ggml-small.bin`. For Groq, run **Zoo Code Speech: Set Groq API Key**
    and enter your key; it is stored in VS Code secret storage, not in settings.
-   Choose the model with **Zoo Code Speech: Groq Model** (`whisper-large-v3-turbo`
-   by default, or `whisper-large-v3`).
+   Choose the model with **Zoo Code Speech: Groq Model**
+   (`whisper-large-v3-turbo` by default, or `whisper-large-v3`).
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
-   stop. Recording also stops automatically after 5 seconds of quiet following
-   detected audio activity. The text is inserted, not sent, unless you end the
-   utterance with **please send** (case-insensitive; trailing punctuation is
-   allowed), optionally followed by a final Whisper sound annotation in brackets.
+   stop. Recording also stops automatically after a short period of quiet
+   following detected audio activity; change the length of that pause with the
+   **Zoo Code Speech: Silence Timeout Seconds** setting (default `5`). The text
+   is inserted into the Zoo Code input but is not sent.
 
 The extension uses the Zoo Code command `zoo-code.focusInput` and a paste
 shortcut; it restores the clipboard unless something else changed it meanwhile.
@@ -73,3 +77,11 @@ sent to any external service. With the Groq provider, the recorded audio is sent
 to Groq over HTTPS for transcription, and Groq's data handling policies apply.
 Silence is estimated from microphone audio level, so loud background noise can
 delay automatic stopping. Recording is currently Windows-only.
+
+## Building and installing locally
+
+1. Run `npm install` in this extension folder.
+2. Run `npm run compile`.
+3. Package with `npx --yes @vscode/vsce package` (add `--allow-missing-repository`
+   if the repository field is not set) and install the produced `.vsix` with
+   `code --install-extension zoo-code-speech.vsix --force`.

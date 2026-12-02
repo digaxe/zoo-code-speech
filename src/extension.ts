@@ -10,7 +10,6 @@ import { GroqProvider, TranscriptionProvider, WhisperCppProvider } from "./trans
 const execFileAsync = promisify(execFile);
 
 const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
-const ZOO_ACCEPT_INPUT = "zoo-code.acceptInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
 const DISCARD_RECORDING = "zooCodeSpeech.discardRecording";
@@ -18,7 +17,6 @@ const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
 const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
 const RESTORE_LAST_TRANSCRIPT = "zooCodeSpeech.restoreLastTranscript";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
-const AUTO_SEND_SUFFIX = /\s+please[.!?,;:]*\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 // Smoothed levels below QUIET_LEVEL show the plain mic icon. Levels from QUIET_LEVEL to FULL_LEVEL
 // brighten the icon step by step, and anything above FULL_LEVEL is fully bright.
@@ -172,6 +170,7 @@ export function activate(context: vscode.ExtensionContext): void {
             updateMicLevel(level);
           }
         },
+        silenceTimeoutSeconds(),
       );
       await recorder.start(join(directory, "recording.wav"));
       if (disposed) {
@@ -214,15 +213,12 @@ export function activate(context: vscode.ExtensionContext): void {
         transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
         lastValidTranscript = transcript;
       }
-      const prepared = prepareTranscript(transcript);
-      if (!prepared.text) {
+      const text = transcript.trim();
+      if (!text) {
         throw new Error("The transcript is empty.");
       }
-      if (!await insertIntoZooCodeInput(prepared.text)) {
+      if (!await insertIntoZooCodeInput(text)) {
         throw new Error("The transcript was not inserted. Click stop to retry, or run Zoo Code Speech: Discard Recording.");
-      }
-      if (prepared.shouldSend) {
-        await sendZooCodeInput();
       }
       state = "idle";
       try {
@@ -311,6 +307,16 @@ function levelMeterEnabled(): boolean {
   return vscode.workspace.getConfiguration("zooCodeSpeech").get<boolean>("showLevelMeter", true);
 }
 
+function silenceTimeoutSeconds(): number {
+  const value = vscode.workspace
+    .getConfiguration("zooCodeSpeech")
+    .get<number>("silenceTimeoutSeconds", 5);
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return 5;
+  }
+  return Math.max(1, Math.min(600, Math.trunc(value)));
+}
+
 function micLevelColor(level: number): string {
   const kind = vscode.window.activeColorTheme.kind;
   const isLight = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
@@ -359,19 +365,7 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
   panel.appendMarkdown(`**Language:** \`${language}\`\n\n`);
   panel.appendMarkdown(`---\n\n`);
   panel.appendMarkdown(actions.map((action) => `- ${action}`).join("\n"));
-  panel.appendMarkdown(`\n\n_Say **please send** at the end of an utterance to submit it to Zoo Code._`);
   return panel;
-}
-
-function prepareTranscript(transcript: string): { text: string; shouldSend: boolean } {
-  const text = transcript.trim();
-  const suffix = AUTO_SEND_SUFFIX.exec(text);
-  if (!suffix) {
-    return { text, shouldSend: false };
-  }
-
-  const message = text.slice(0, suffix.index).trimEnd();
-  return message ? { text: message, shouldSend: true } : { text, shouldSend: false };
 }
 
 async function insertIntoZooCodeInput(text: string): Promise<boolean> {
@@ -411,25 +405,6 @@ async function insertIntoZooCodeInput(text: string): Promise<boolean> {
     return false;
   } finally {
     insertInProgress = false;
-  }
-}
-
-async function sendZooCodeInput(): Promise<void> {
-  try {
-    const commands = await vscode.commands.getCommands(true);
-    if (!commands.includes(ZOO_ACCEPT_INPUT)) {
-      void vscode.window.showWarningMessage(
-        "The text was inserted, but Zoo Code's send command is unavailable. Send it manually.",
-      );
-      return;
-    }
-
-    await vscode.commands.executeCommand(ZOO_ACCEPT_INPUT);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    void vscode.window.showWarningMessage(
-      `The text was inserted, but could not be sent automatically. Send it manually. ${detail}`,
-    );
   }
 }
 
