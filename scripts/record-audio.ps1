@@ -22,7 +22,7 @@ public static class AudioCapture {
     private const int BufferBytes = 3200;
     private const int BufferCount = 3;
     private const double ActivityRmsThreshold = 500;
-    private const double SilenceSeconds = $SilenceSeconds;
+    private static readonly double SilenceSeconds = $SilenceSeconds;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WaveFormat {
@@ -135,7 +135,7 @@ public static class AudioCapture {
                     if (rms >= ActivityRmsThreshold) {
                         activityDetected = true;
                         lastActivity = DateTime.UtcNow;
-                    } else if (activityDetected && !autoStopSent &&
+                    } else if (SilenceSeconds > 0 && activityDetected && !autoStopSent &&
                                (DateTime.UtcNow - lastActivity).TotalSeconds >= SilenceSeconds) {
                         autoStopSent = true;
                         lock (OutputGate) {

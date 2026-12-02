@@ -308,9 +308,11 @@ function levelMeterEnabled(): boolean {
 }
 
 function silenceTimeoutSeconds(): number {
-  const value = vscode.workspace
-    .getConfiguration("zooCodeSpeech")
-    .get<number>("silenceTimeoutSeconds", 5);
+  const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+  if (!config.get<boolean>("autoStopEnabled", false)) {
+    return 0;
+  }
+  const value = config.get<number>("silenceTimeoutSeconds", 5);
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return 5;
   }

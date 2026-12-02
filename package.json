@@ -103,13 +103,19 @@
           "scope": "application",
           "description": "Brighten the microphone icon in the status bar with the live input level while recording."
         },
+        "zooCodeSpeech.autoStopEnabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "description": "Stop recording automatically after a pause. When enabled, recording stops after the number of seconds of silence set in Zoo Code Speech: Silence Timeout Seconds following detected speech."
+        },
         "zooCodeSpeech.silenceTimeoutSeconds": {
           "type": "number",
           "default": 5,
           "minimum": 1,
           "maximum": 600,
           "scope": "application",
-          "description": "Stop recording automatically after this many seconds of silence following detected speech."
+          "description": "Seconds of silence that trigger the automatic stop, used only when Zoo Code Speech: Auto Stop Enabled is on."
         }
       }
     }

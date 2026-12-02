@@ -57,10 +57,11 @@ use a multilingual model such as `small`, not `small.en`.
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
-   stop. Recording also stops automatically after a short period of quiet
-   following detected audio activity; change the length of that pause with the
-   **Zoo Code Speech: Silence Timeout Seconds** setting (default `5`). The text
-   is inserted into the Zoo Code input but is not sent.
+   stop. The text is inserted into the Zoo Code input but is not sent.
+   If you want recording to end on its own after a pause, enable
+   **Zoo Code Speech: Auto Stop Enabled** and choose the length of the pause with
+   **Zoo Code Speech: Silence Timeout Seconds** (default `5`). With auto stop
+   off, recording continues until you click stop.
 
 The extension uses the Zoo Code command `zoo-code.focusInput` and a paste
 shortcut; it restores the clipboard unless something else changed it meanwhile.
