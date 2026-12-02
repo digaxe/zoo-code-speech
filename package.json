@@ -28,6 +28,10 @@
         "title": "Zoo Code Speech: Discard recording after an error"
       },
       {
+        "command": "zooCodeSpeech.restoreLastTranscript",
+        "title": "Zoo Code Speech: Restore last transcript"
+      },
+      {
         "command": "zooCodeSpeech.openSettings",
         "title": "Zoo Code Speech: Open settings",
         "icon": "$(gear)"

@@ -4,8 +4,8 @@ A VS Code extension that records speech on Windows, transcribes it with
 whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the Zoo Code chat input without sending it.
 If the transcript ends with **please send**, that phrase is removed and the message
 is submitted through Zoo Code.
-The status bar shows **Zoo**, microphone and stop controls between two separators.
-While recording, the microphone icon gets brighter smoothly as the input gets louder, from dim when quiet to full brightness when loud. The icon keeps the same width, so the status bar does not shift. Turn this off with the `zooCodeSpeech.showLevelMeter` setting.
+The status bar shows a microphone level icon, the **Zoo** button and the stop control between two separators.
+While recording, the microphone icon brightens smoothly as the input gets louder, from dim when quiet to full brightness when loud. The **Zoo** text stays fixed, so its hover panel remains stable. Turn the level display off with the `zooCodeSpeech.showLevelMeter` setting.
 Inactive controls are dimmed. Hovering over **Zoo** opens a panel with the current
 status, the Whisper model, language and executable, buttons for the actions that
 apply to the current state (start, finish, retry, discard), and a link to settings.

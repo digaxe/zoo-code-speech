@@ -16,6 +16,7 @@ const STOP_RECORDING = "zooCodeSpeech.stopRecording";
 const DISCARD_RECORDING = "zooCodeSpeech.discardRecording";
 const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
 const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
+const RESTORE_LAST_TRANSCRIPT = "zooCodeSpeech.restoreLastTranscript";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const AUTO_SEND_SUFFIX = /\s+please[.!?,;:]*\s+send[.!?,;:]*(?:\s+\[[^\]\r\n]*\])*$/i;
 const disabledColor = new vscode.ThemeColor("disabledForeground");
@@ -48,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let recorder: WindowsRecorder | undefined;
   let directory: string | undefined;
   let transcript: string | undefined;
+  let lastValidTranscript: string | undefined;
   let disposed = false;
   let micLevelValue = 0;
   let micLevelAt = 0;
@@ -55,6 +57,7 @@ export function activate(context: vscode.ExtensionContext): void {
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
   const leftSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.leftSeparator", alignment, priority);
+  const micItem = vscode.window.createStatusBarItem("zooCodeSpeech.micLevel", alignment, priority);
   const recordButton = vscode.window.createStatusBarItem("zooCodeSpeech.record", alignment, priority);
   const stopButton = vscode.window.createStatusBarItem("zooCodeSpeech.stop", alignment, priority);
   const rightSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.rightSeparator", alignment, priority);
@@ -65,14 +68,17 @@ export function activate(context: vscode.ExtensionContext): void {
     separator.color = disabledColor;
     separator.accessibilityInformation = { label: "Zoo controls separator", role: "separator" };
   }
+  micItem.name = "Zoo: Microphone Level";
+  micItem.accessibilityInformation = { label: "Microphone input level" };
   recordButton.name = "Zoo: Start Recording";
+  recordButton.text = "Zoo";
   stopButton.name = "Zoo: Stop Recording";
   stopButton.text = "$(debug-stop)";
 
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
     updateMicIndicator();
-    recordButton.tooltip = buildPanel(state);
+    recordButton.tooltip = buildPanel(state, lastValidTranscript);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
@@ -81,11 +87,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
   function updateMicIndicator(): void {
     if (state === "recording" && levelMeterEnabled()) {
-      recordButton.text = micLevelValue < QUIET_LEVEL ? "Zoo $(mic)" : "Zoo $(mic-filled)";
-      recordButton.color = micLevelColor(micLevelValue);
+      micItem.text = micLevelValue < QUIET_LEVEL ? "$(mic)" : "$(mic-filled)";
+      micItem.color = micLevelColor(micLevelValue);
     } else {
-      recordButton.text = "Zoo $(mic)";
-      recordButton.color = state === "idle" ? undefined : disabledColor;
+      micItem.text = "$(mic)";
+      micItem.color = state === "idle" ? undefined : disabledColor;
     }
   }
 
@@ -206,6 +212,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const provider = await createProvider();
         await provider.validate();
         transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
+        lastValidTranscript = transcript;
       }
       const prepared = prepareTranscript(transcript);
       if (!prepared.text) {
@@ -256,13 +263,21 @@ export function activate(context: vscode.ExtensionContext): void {
     updateButtons();
   }
 
-  const items = [leftSeparator, recordButton, stopButton, rightSeparator];
+  async function restoreLastTranscript(): Promise<void> {
+    if (state !== "idle" || !lastValidTranscript) {
+      return;
+    }
+    await insertIntoZooCodeInput(lastValidTranscript);
+  }
+
+  const items = [leftSeparator, micItem, recordButton, stopButton, rightSeparator];
   context.subscriptions.push(
     ...items,
     { dispose: () => { disposed = true; recorder?.dispose(); void cleanup().catch(reportError); } },
     vscode.commands.registerCommand(START_RECORDING, startRecording),
     vscode.commands.registerCommand(STOP_RECORDING, stopRecording),
     vscode.commands.registerCommand(DISCARD_RECORDING, discardRecording),
+    vscode.commands.registerCommand(RESTORE_LAST_TRANSCRIPT, restoreLastTranscript),
     vscode.commands.registerCommand(OPEN_SETTINGS, () =>
       vscode.commands.executeCommand("workbench.action.openSettings", "zooCodeSpeech"),
     ),
@@ -305,7 +320,7 @@ function micLevelColor(level: number): string {
   return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function buildPanel(state: State): vscode.MarkdownString {
+function buildPanel(state: State, lastValidTranscript: string | undefined): vscode.MarkdownString {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
   const usesGroq = config.get<string>("provider", "whisperCpp") === "groq";
   const executable = config.get<string>("whisperExecutable", "whisper-cli.exe").trim();
@@ -317,6 +332,9 @@ function buildPanel(state: State): vscode.MarkdownString {
   const actions: string[] = [];
   if (state === "idle") {
     actions.push(`[$(mic) Start recording](command:${START_RECORDING})`);
+    if (lastValidTranscript) {
+      actions.push(`[$(history) Restore last transcript](command:${RESTORE_LAST_TRANSCRIPT})`);
+    }
   } else if (state === "recording") {
     actions.push(`[$(debug-stop) Finish and transcribe](command:${STOP_RECORDING})`);
   } else if (state === "retry") {
@@ -326,7 +344,7 @@ function buildPanel(state: State): vscode.MarkdownString {
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);

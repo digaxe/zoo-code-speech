@@ -79,12 +79,17 @@ export class GroqProvider implements TranscriptionProvider {
       form.append("language", language);
     }
 
-    const response = await fetch(GROQ_TRANSCRIPTION_URL, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${this.apiKey.trim()}` },
-      body: form,
-      signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
-    });
+    let response: Response;
+    try {
+      response = await fetch(GROQ_TRANSCRIPTION_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${this.apiKey.trim()}` },
+        body: form,
+        signal: AbortSignal.timeout(GROQ_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new Error(describeFetchError(error), { cause: error });
+    }
     if (!response.ok) {
       throw new Error(await groqErrorMessage(response));
     }
@@ -107,4 +112,45 @@ async function groqErrorMessage(response: Response): Promise<string> {
     detail = "";
   }
   return `Groq transcription failed (HTTP ${response.status})${detail ? `: ${detail}` : "."}`;
+}
+
+function describeFetchError(error: unknown): string {
+  const cause = fetchFailureCause(error);
+  if (/timeout|timed out/i.test(cause)) {
+    return `Groq transcription timed out after ${GROQ_TIMEOUT_MS / 1000} seconds. Check your internet connection, or try a shorter recording.`;
+  }
+  return `Could not reach the Groq API at ${GROQ_TRANSCRIPTION_URL}. Check your internet connection, firewall and proxy settings. Details: ${fetchFailureHint(cause)}`;
+}
+
+function fetchFailureCause(error: unknown): string {
+  const cause = error instanceof Error ? (error as { cause?: unknown }).cause : undefined;
+  if (cause instanceof Error) {
+    return cause.message || cause.name;
+  }
+  if (typeof cause === "string" && cause) {
+    return cause;
+  }
+  return error instanceof Error ? error.message || error.name : String(error);
+}
+
+function fetchFailureHint(cause: string): string {
+  if (/ENOTFOUND|EAI_AGAIN|getaddrinfo/i.test(cause)) {
+    return `${cause} — the hostname could not be resolved (DNS problem)`;
+  }
+  if (/ECONNREFUSED/i.test(cause)) {
+    return `${cause} — the connection was refused, possibly by a firewall or proxy`;
+  }
+  if (/ECONNRESET/i.test(cause)) {
+    return `${cause} — the connection was reset`;
+  }
+  if (/ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT/i.test(cause)) {
+    return `${cause} — the connection timed out`;
+  }
+  if (/CERT_|SELF_SIGNED|UNABLE_TO_VERIFY|DEPTH_ZERO|ERR_TLS/i.test(cause)) {
+    return `${cause} — TLS certificate verification failed (a proxy or antivirus may be intercepting HTTPS)`;
+  }
+  if (/proxy/i.test(cause)) {
+    return `${cause} — a proxy error occurred`;
+  }
+  return cause || "unknown network error";
 }
