@@ -58,67 +58,87 @@
         "title": "Zoo Code Speech: Set Groq API Key"
       }
     ],
-    "configuration": {
-      "title": "Zoo Code Speech",
-      "properties": {
-        "zooCodeSpeech.provider": {
-          "type": "string",
-          "enum": ["whisperCpp", "groq"],
-          "enumDescriptions": [
-            "Transcribe locally with whisper.cpp. Audio stays on this machine.",
-            "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
-          ],
-          "default": "whisperCpp",
-          "scope": "application",
-          "description": "Speech-to-text provider."
-        },
-        "zooCodeSpeech.groqModel": {
-          "type": "string",
-          "enum": ["whisper-large-v3-turbo", "whisper-large-v3"],
-          "default": "whisper-large-v3-turbo",
-          "scope": "application",
-          "description": "Groq Whisper model used when the provider is groq."
-        },
-        "zooCodeSpeech.whisperExecutable": {
-          "type": "string",
-          "default": "whisper-cli.exe",
-          "scope": "application",
-          "description": "Path to whisper-cli.exe, or its name if it is on PATH."
-        },
-        "zooCodeSpeech.whisperModel": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "description": "Full path to a multilingual whisper.cpp GGML model, for example ggml-small.bin."
-        },
-        "zooCodeSpeech.language": {
-          "type": "string",
-          "default": "auto",
-          "scope": "application",
-          "description": "Whisper input language code, such as bs, hr, sr or en; use auto for detection."
-        },
-        "zooCodeSpeech.showLevelMeter": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "description": "Brighten the microphone icon in the status bar with the live input level while recording."
-        },
-        "zooCodeSpeech.autoStopEnabled": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "description": "Stop recording automatically after a pause. When enabled, recording stops after the number of seconds of silence set in Zoo Code Speech: Silence Timeout Seconds following detected speech."
-        },
-        "zooCodeSpeech.silenceTimeoutSeconds": {
-          "type": "number",
-          "default": 5,
-          "minimum": 1,
-          "maximum": 600,
-          "scope": "application",
-          "description": "Seconds of silence that trigger the automatic stop, used only when Zoo Code Speech: Auto Stop Enabled is on."
+    "configuration": [
+      {
+        "title": "Zoo Code Speech: Transcription",
+        "properties": {
+          "zooCodeSpeech.provider": {
+            "type": "string",
+            "enum": ["whisperCpp", "groq"],
+            "enumDescriptions": [
+              "Transcribe locally with whisper.cpp. Audio stays on this machine.",
+              "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
+            ],
+            "default": "whisperCpp",
+            "scope": "application",
+            "order": 1,
+            "description": "Speech-to-text provider."
+          },
+          "zooCodeSpeech.language": {
+            "type": "string",
+            "default": "auto",
+            "scope": "application",
+            "order": 2,
+            "description": "Whisper input language code, such as bs, hr, sr or en; use auto for detection."
+          },
+          "zooCodeSpeech.groqModel": {
+            "type": "string",
+            "enum": ["whisper-large-v3-turbo", "whisper-large-v3"],
+            "default": "whisper-large-v3-turbo",
+            "scope": "application",
+            "order": 3,
+            "description": "Groq Whisper model used when the provider is groq."
+          },
+          "zooCodeSpeech.whisperExecutable": {
+            "type": "string",
+            "default": "whisper-cli.exe",
+            "scope": "application",
+            "order": 4,
+            "description": "Path to whisper-cli.exe, or its name if it is on PATH."
+          },
+          "zooCodeSpeech.whisperModel": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "order": 5,
+            "description": "Full path to a multilingual whisper.cpp GGML model, for example ggml-small.bin."
+          }
+        }
+      },
+      {
+        "title": "Zoo Code Speech: Recording",
+        "properties": {
+          "zooCodeSpeech.autoStopEnabled": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "order": 1,
+            "description": "Stop recording automatically after a pause. When enabled, recording stops after the number of seconds of silence set in Silence Timeout Seconds following detected speech."
+          },
+          "zooCodeSpeech.silenceTimeoutSeconds": {
+            "type": "number",
+            "default": 5,
+            "minimum": 1,
+            "maximum": 600,
+            "scope": "application",
+            "order": 2,
+            "description": "Seconds of silence that trigger the automatic stop, used only when Auto Stop Enabled is on."
+          }
+        }
+      },
+      {
+        "title": "Zoo Code Speech: Display",
+        "properties": {
+          "zooCodeSpeech.showLevelMeter": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "order": 1,
+            "description": "Brighten the microphone icon in the status bar with the live input level while recording."
+          }
         }
       }
-    }
+    ]
   },
   "scripts": {
     "compile": "tsc -p ./",
