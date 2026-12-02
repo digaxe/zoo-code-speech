@@ -2,9 +2,10 @@
 
 A VS Code extension that records speech on Windows, transcribes it with
 whisper.cpp (locally) or the Groq API (cloud), and inserts the text into the
-Zoo Code chat input without sending it.
+Zoo Code chat input. The stop control only inserts the text; the send control
+(an upward arrow next to stop) also presses Enter to send it right away.
 The status bar shows a microphone level icon, the **Zoo** button and the stop
-control between two separators.
+and send controls between two separators.
 While recording, the microphone icon brightens smoothly as the input gets
 louder, from dim when quiet to full brightness when loud. The **Zoo** text stays
 fixed, so its hover panel remains stable. Turn the level display off with the
@@ -57,7 +58,8 @@ use a multilingual model such as `small`, not `small.en`.
 3. Optionally set **Zoo Code Speech: Language** to `bs`, `hr`, `sr`, `en`, or
    another supported Whisper language code. The default `auto` detects language.
 4. Open Zoo Code and focus its chat input. Click the microphone, speak, and click
-   stop. The text is inserted into the Zoo Code input but is not sent.
+   stop to insert the text, or the upward-arrow send button to insert and send it
+   immediately.
    If you want recording to end on its own after a pause, enable
    **Zoo Code Speech: Auto Stop Enabled** and choose the length of the pause with
    **Zoo Code Speech: Silence Timeout Seconds** (default `5`). With auto stop

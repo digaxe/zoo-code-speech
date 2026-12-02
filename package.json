@@ -49,6 +49,10 @@
         "title": "Zoo Code Speech: Restore last transcript"
       },
       {
+        "command": "zooCodeSpeech.sendRecording",
+        "title": "Zoo Code Speech: Transcribe and send"
+      },
+      {
         "command": "zooCodeSpeech.openSettings",
         "title": "Zoo Code Speech: Open settings",
         "icon": "$(gear)"

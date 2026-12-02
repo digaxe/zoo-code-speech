@@ -12,6 +12,7 @@ const execFileAsync = promisify(execFile);
 const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
+const SEND_RECORDING = "zooCodeSpeech.sendRecording";
 const DISCARD_RECORDING = "zooCodeSpeech.discardRecording";
 const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
 const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
@@ -58,6 +59,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const micItem = vscode.window.createStatusBarItem("zooCodeSpeech.micLevel", alignment, priority);
   const recordButton = vscode.window.createStatusBarItem("zooCodeSpeech.record", alignment, priority);
   const stopButton = vscode.window.createStatusBarItem("zooCodeSpeech.stop", alignment, priority);
+  const sendButton = vscode.window.createStatusBarItem("zooCodeSpeech.send", alignment, priority);
   const rightSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.rightSeparator", alignment, priority);
   leftSeparator.name = "Zoo: Left Separator";
   rightSeparator.name = "Zoo: Right Separator";
@@ -72,6 +74,8 @@ export function activate(context: vscode.ExtensionContext): void {
   recordButton.text = "Zoo";
   stopButton.name = "Zoo: Stop Recording";
   stopButton.text = "$(debug-stop)";
+  sendButton.name = "Zoo: Send Recording";
+  sendButton.text = "$(arrow-up)";
 
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
@@ -81,6 +85,10 @@ export function activate(context: vscode.ExtensionContext): void {
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
       state === "retry" ? "Retry transcription or insertion" : "Start recording first";
+    sendButton.command = state === "recording" || state === "retry" ? SEND_RECORDING : undefined;
+    sendButton.color = sendButton.command ? undefined : disabledColor;
+    sendButton.tooltip = state === "recording" ? "Transcribe and send" :
+      state === "retry" ? "Retry transcription or insertion and send" : "Start recording first";
   }
 
   function updateMicIndicator(): void {
@@ -193,6 +201,14 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   async function stopRecording(): Promise<void> {
+    await finishRecording(false);
+  }
+
+  async function sendRecording(): Promise<void> {
+    await finishRecording(true);
+  }
+
+  async function finishRecording(send: boolean): Promise<void> {
     if (state !== "recording" && state !== "retry") {
       return;
     }
@@ -217,8 +233,8 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!text) {
         throw new Error("The transcript is empty.");
       }
-      if (!await insertIntoZooCodeInput(text)) {
-        throw new Error("The transcript was not inserted. Click stop to retry, or run Zoo Code Speech: Discard Recording.");
+      if (!await insertIntoZooCodeInput(text, send)) {
+        throw new Error("The transcript was not inserted. Click stop or send to retry, or run Zoo Code Speech: Discard Recording.");
       }
       state = "idle";
       try {
@@ -263,15 +279,16 @@ export function activate(context: vscode.ExtensionContext): void {
     if (state !== "idle" || !lastValidTranscript) {
       return;
     }
-    await insertIntoZooCodeInput(lastValidTranscript);
+    await insertIntoZooCodeInput(lastValidTranscript, false);
   }
 
-  const items = [leftSeparator, micItem, recordButton, stopButton, rightSeparator];
+  const items = [leftSeparator, micItem, recordButton, stopButton, sendButton, rightSeparator];
   context.subscriptions.push(
     ...items,
     { dispose: () => { disposed = true; recorder?.dispose(); void cleanup().catch(reportError); } },
     vscode.commands.registerCommand(START_RECORDING, startRecording),
     vscode.commands.registerCommand(STOP_RECORDING, stopRecording),
+    vscode.commands.registerCommand(SEND_RECORDING, sendRecording),
     vscode.commands.registerCommand(DISCARD_RECORDING, discardRecording),
     vscode.commands.registerCommand(RESTORE_LAST_TRANSCRIPT, restoreLastTranscript),
     vscode.commands.registerCommand(OPEN_SETTINGS, () =>
@@ -344,15 +361,17 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
       actions.push(`[$(history) Restore last transcript](command:${RESTORE_LAST_TRANSCRIPT})`);
     }
   } else if (state === "recording") {
-    actions.push(`[$(debug-stop) Finish and transcribe](command:${STOP_RECORDING})`);
+    actions.push(`[$(debug-stop) Finish and insert](command:${STOP_RECORDING})`);
+    actions.push(`[$(arrow-up) Finish and send](command:${SEND_RECORDING})`);
   } else if (state === "retry") {
     actions.push(`[$(refresh) Retry](command:${STOP_RECORDING})`);
+    actions.push(`[$(arrow-up) Retry and send](command:${SEND_RECORDING})`);
     actions.push(`[$(trash) Discard recording](command:${DISCARD_RECORDING})`);
   }
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);
@@ -370,7 +389,7 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
   return panel;
 }
 
-async function insertIntoZooCodeInput(text: string): Promise<boolean> {
+async function insertIntoZooCodeInput(text: string, send: boolean): Promise<boolean> {
   if (insertInProgress) {
     return false;
   }
@@ -394,6 +413,10 @@ async function insertIntoZooCodeInput(text: string): Promise<boolean> {
       await sleep(350);
       await sendPasteShortcut();
       await sleep(400);
+      if (send) {
+        await sendEnterShortcut();
+        await sleep(400);
+      }
     } finally {
       const currentClipboard = await vscode.env.clipboard.readText();
       if (currentClipboard === text) {
@@ -435,6 +458,33 @@ async function sendPasteShortcut(): Promise<void> {
   }
 
   await execFileAsync("xdotool", ["key", "--clearmodifiers", "ctrl+v"]);
+}
+
+async function sendEnterShortcut(): Promise<void> {
+  if (process.platform === "win32") {
+    await execFileAsync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-STA",
+        "-Command",
+        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')",
+      ],
+      { windowsHide: true },
+    );
+    return;
+  }
+
+  if (process.platform === "darwin") {
+    await execFileAsync("osascript", [
+      "-e",
+      'tell application "System Events" to keystroke return',
+    ]);
+    return;
+  }
+
+  await execFileAsync("xdotool", ["key", "--clearmodifiers", "Return"]);
 }
 
 function sleep(ms: number): Promise<void> {
