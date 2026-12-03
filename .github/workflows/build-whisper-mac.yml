@@ -10,9 +10,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: macos-13
+          - runner: macos-15-intel
             output: whisper-cli-darwin-x64
-          - runner: macos-14
+          - runner: macos-15
             output: whisper-cli-darwin-arm64
     runs-on: ${{ matrix.runner }}
     steps:
