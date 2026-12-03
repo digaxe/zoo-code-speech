@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { defaultWhisperModelPath, isFile } from "./setup";
+import { defaultWhisperBinaryPath, defaultWhisperModelPath, isFile } from "./setup";
 import { GroqProvider, TranscriptionProvider, WhisperCppProvider } from "./transcription";
 
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
@@ -24,8 +24,14 @@ export const PROVIDERS: readonly ProviderRegistration[] = [
           model = cached;
         }
       }
+      const executableSetting = config.get("whisperExecutable", "").trim();
+      let executable = executableSetting;
+      if (!executable) {
+        const downloaded = defaultWhisperBinaryPath(context);
+        executable = (await isFile(downloaded)) ? downloaded : defaultWhisperExecutable();
+      }
       return new WhisperCppProvider(
-        config.get("whisperExecutable", "").trim() || defaultWhisperExecutable(),
+        executable,
         model,
         config.get("language", "auto"),
       );

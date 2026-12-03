@@ -6,8 +6,10 @@ All notable changes to the Zoo Code Speech extension are documented here.
 
 - Recording now works on Windows, macOS and Linux using the `naudiodon` native
   library instead of a PowerShell script.
-- Added **Zoo Code Speech: Download whisper model** to fetch the local model
-  automatically.
+- Added **Zoo Code Speech: Download whisper** to fetch the local model and, on
+  macOS, the whisper engine automatically.
+- Added a GitHub Actions workflow that builds whisper.cpp for macOS (Intel and
+  Apple Silicon) and attaches the binaries to a release.
 - Providers are now registered in one list, so adding a provider is simpler.
 - Insertion logic moved into its own module.
 

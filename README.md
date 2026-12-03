@@ -35,17 +35,19 @@ For Bosnian, Croatian or Serbian, use a multilingual model such as `small`, not
 
 1. Install the extension from the VS Code Marketplace (or package and install it
    manually as described below).
-2. For the local provider, run **Zoo Code Speech: Download whisper model** and
-   wait for the download to finish. The model path is saved automatically.
+2. For the local provider, run **Zoo Code Speech: Download whisper** and wait.
+   The model is saved automatically, and on macOS the whisper engine is
+   downloaded too.
 3. Make sure the whisper.cpp CLI is available:
    - Windows: `whisper-cli.exe`, or set **Zoo Code Speech: Whisper Executable**
      to its full path.
-   - macOS and Linux: `whisper-cli`, or set **Zoo Code Speech: Whisper
-     Executable** to its full path.
-   If you do not have it, build it from the
+   - macOS: run **Zoo Code Speech: Download whisper** to get the engine
+     automatically for your Mac type (Intel or Apple Silicon).
+   - Linux: `whisper-cli`, or set **Zoo Code Speech: Whisper Executable** to its
+     full path.
+   If you do not have the CLI, build it from the
    [whisper.cpp source](https://github.com/ggml-org/whisper.cpp) or install it
-   from your package manager. Some whisper.cpp releases also attach prebuilt
-   binaries for Windows and Linux.
+   from your package manager.
    For Groq instead, run **Zoo Code Speech: Set Groq API Key** and enter your
    key; it is stored in VS Code secret storage, not in settings. Choose the
    model with **Zoo Code Speech: Groq Model** (`whisper-large-v3-turbo` by

@@ -64,8 +64,8 @@
         "title": "Zoo Code Speech: Set Groq API Key"
       },
       {
-        "command": "zooCodeSpeech.downloadWhisperModel",
-        "title": "Zoo Code Speech: Download whisper model",
+        "command": "zooCodeSpeech.downloadWhisper",
+        "title": "Zoo Code Speech: Download whisper",
         "icon": "$(cloud-download)"
       }
     ],
@@ -111,14 +111,14 @@
             "default": "",
             "scope": "application",
             "order": 4,
-            "description": "Path to the whisper.cpp CLI (whisper-cli.exe on Windows, whisper-cli on macOS and Linux), or its name if it is on PATH."
+            "description": "Path to the whisper.cpp CLI (whisper-cli.exe on Windows, whisper-cli on macOS and Linux), or its name if it is on PATH. On macOS, run Zoo Code Speech: Download whisper to fetch it automatically."
           },
           "zooCodeSpeech.whisperModel": {
             "type": "string",
             "default": "",
             "scope": "application",
             "order": 5,
-            "description": "Full path to a multilingual whisper.cpp GGML model, for example ggml-small.bin. Run Zoo Code Speech: Download whisper model to download one automatically."
+            "description": "Full path to a multilingual whisper.cpp GGML model, for example ggml-small.bin. Run Zoo Code Speech: Download whisper to download one automatically."
           }
         }
       },

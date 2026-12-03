@@ -1,0 +1,38 @@
+name: Build whisper.cpp for macOS
+
+on:
+  push:
+    tags:
+      - "whisper-*"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-13
+            output: whisper-cli-darwin-x64
+          - runner: macos-14
+            output: whisper-cli-darwin-arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out whisper.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: b5907
+          path: whisper.cpp
+
+      - name: Configure
+        run: cmake -S whisper.cpp -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -j 2
+
+      - name: Rename binary
+        run: cp build/bin/whisper-cli ${{ matrix.output }}
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.output }}
