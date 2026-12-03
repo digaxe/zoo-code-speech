@@ -1,6 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
+npm install
+if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+
 npm run compile
 if ($LASTEXITCODE -ne 0) { throw 'Compile failed' }
 

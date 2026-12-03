@@ -1,15 +1,11 @@
-import { execFile } from "child_process";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { basename, join } from "path";
-import { promisify } from "util";
 import * as vscode from "vscode";
-import { WindowsRecorder } from "./recorder";
-import { GroqProvider, TranscriptionProvider, WhisperCppProvider } from "./transcription";
+import { insertIntoZooCodeInput } from "./insert";
+import { createProvider, providerLabel } from "./providers";
+import { Recorder } from "./recorder";
 
-const execFileAsync = promisify(execFile);
-
-const ZOO_FOCUS_INPUT = "zoo-code.focusInput";
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
 const SEND_RECORDING = "zooCodeSpeech.sendRecording";
@@ -41,11 +37,9 @@ const STATE_STATUS: Record<State, string> = {
   retry: "$(warning) Transcription or insertion failed",
 };
 
-let insertInProgress = false;
-
 export function activate(context: vscode.ExtensionContext): void {
   let state: State = "idle";
-  let recorder: WindowsRecorder | undefined;
+  let recorder: Recorder | undefined;
   let directory: string | undefined;
   let transcript: string | undefined;
   let lastValidTranscript: string | undefined;
@@ -130,22 +124,6 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showErrorMessage(`Zoo Code Speech: ${detail}`);
   }
 
-  async function createProvider(): Promise<TranscriptionProvider> {
-    const config = vscode.workspace.getConfiguration("zooCodeSpeech");
-    if (config.get<string>("provider", "whisperCpp") === "groq") {
-      return new GroqProvider(
-        (await context.secrets.get(GROQ_API_KEY_SECRET)) ?? "",
-        config.get<string>("groqModel", "whisper-large-v3-turbo"),
-        config.get<string>("language", "auto"),
-      );
-    }
-    return new WhisperCppProvider(
-      config.get<string>("whisperExecutable", "whisper-cli.exe"),
-      config.get<string>("whisperModel", ""),
-      config.get<string>("language", "auto"),
-    );
-  }
-
   async function startRecording(): Promise<void> {
     if (state !== "idle") {
       return;
@@ -153,10 +131,9 @@ export function activate(context: vscode.ExtensionContext): void {
     state = "starting";
     updateButtons();
     try {
-      await (await createProvider()).validate();
+      await (await createProvider(context)).validate();
       directory = await mkdtemp(join(tmpdir(), "zoo-code-speech-"));
-      recorder = new WindowsRecorder(
-        context.extensionPath,
+      recorder = new Recorder(
         (detail) => {
           if (state === "recording") {
             state = "processing";
@@ -224,7 +201,7 @@ export function activate(context: vscode.ExtensionContext): void {
         throw new Error("Recording session is unavailable.");
       }
       if (!transcript) {
-        const provider = await createProvider();
+        const provider = await createProvider(context);
         await provider.validate();
         transcript = await provider.transcribe(join(directory, "recording.wav"), directory);
         lastValidTranscript = transcript;
@@ -376,7 +353,7 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);
   panel.appendMarkdown(`---\n\n`);
-  panel.appendMarkdown(`**Provider:** ${usesGroq ? "Groq (cloud)" : "Whisper.cpp (local)"}\n\n`);
+  panel.appendMarkdown(`**Provider:** ${providerLabel(config)}\n\n`);
   if (usesGroq) {
     panel.appendMarkdown(`**Model:** ${model ? `\`${model}\`` : "_not set_"}\n\n`);
   } else {
@@ -389,107 +366,4 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
   return panel;
 }
 
-async function insertIntoZooCodeInput(text: string, send: boolean): Promise<boolean> {
-  if (insertInProgress) {
-    return false;
-  }
-
-  insertInProgress = true;
-
-  try {
-    const commands = await vscode.commands.getCommands(true);
-    if (!commands.includes(ZOO_FOCUS_INPUT)) {
-      void vscode.window.showErrorMessage(
-        "Zoo Code is unavailable. Install and open Zoo Code, then focus the chat input.",
-      );
-      return false;
-    }
-
-    const previousClipboard = await vscode.env.clipboard.readText();
-    await vscode.env.clipboard.writeText(text);
-
-    try {
-      await vscode.commands.executeCommand(ZOO_FOCUS_INPUT);
-      await sleep(350);
-      await sendPasteShortcut();
-      await sleep(400);
-      if (send) {
-        await sendEnterShortcut();
-        await sleep(400);
-      }
-    } finally {
-      const currentClipboard = await vscode.env.clipboard.readText();
-      if (currentClipboard === text) {
-        await vscode.env.clipboard.writeText(previousClipboard);
-      }
-    }
-    return true;
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    void vscode.window.showErrorMessage(`Could not insert text into the Zoo Code input. ${detail}`);
-    return false;
-  } finally {
-    insertInProgress = false;
-  }
-}
-
-async function sendPasteShortcut(): Promise<void> {
-  if (process.platform === "win32") {
-    await execFileAsync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-STA",
-        "-Command",
-        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')",
-      ],
-      { windowsHide: true },
-    );
-    return;
-  }
-
-  if (process.platform === "darwin") {
-    await execFileAsync("osascript", [
-      "-e",
-      'tell application "System Events" to keystroke "v" using command down',
-    ]);
-    return;
-  }
-
-  await execFileAsync("xdotool", ["key", "--clearmodifiers", "ctrl+v"]);
-}
-
-async function sendEnterShortcut(): Promise<void> {
-  if (process.platform === "win32") {
-    await execFileAsync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-NonInteractive",
-        "-STA",
-        "-Command",
-        "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')",
-      ],
-      { windowsHide: true },
-    );
-    return;
-  }
-
-  if (process.platform === "darwin") {
-    await execFileAsync("osascript", [
-      "-e",
-      'tell application "System Events" to keystroke return',
-    ]);
-    return;
-  }
-
-  await execFileAsync("xdotool", ["key", "--clearmodifiers", "Return"]);
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 

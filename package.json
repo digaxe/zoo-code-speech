@@ -15,7 +15,9 @@
     "onStartupFinished"
   ],
   "main": "./out/extension.js",
-  "extensionKind": ["ui"],
+  "extensionKind": [
+    "ui"
+  ],
   "icon": "icon.png",
   "preview": true,
   "repository": {
@@ -68,7 +70,10 @@
         "properties": {
           "zooCodeSpeech.provider": {
             "type": "string",
-            "enum": ["whisperCpp", "groq"],
+            "enum": [
+              "whisperCpp",
+              "groq"
+            ],
             "enumDescriptions": [
               "Transcribe locally with whisper.cpp. Audio stays on this machine.",
               "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
@@ -87,7 +92,10 @@
           },
           "zooCodeSpeech.groqModel": {
             "type": "string",
-            "enum": ["whisper-large-v3-turbo", "whisper-large-v3"],
+            "enum": [
+              "whisper-large-v3-turbo",
+              "whisper-large-v3"
+            ],
             "default": "whisper-large-v3-turbo",
             "scope": "application",
             "order": 3,
@@ -146,11 +154,15 @@
   },
   "scripts": {
     "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./"
+    "watch": "tsc -watch -p ./",
+    "postinstall": "node scripts/shim-segfault-handler.js"
   },
   "devDependencies": {
     "@types/node": "^20.17.6",
     "@types/vscode": "^1.85.0",
     "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "naudiodon": "^2.3.6"
   }
 }

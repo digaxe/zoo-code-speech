@@ -3,6 +3,11 @@ src/**
 tests/**
 tsconfig.json
 node_modules/**
+!node_modules/naudiodon/**
+!node_modules/bindings/**
+!node_modules/file-uri-to-path/**
+!node_modules/segfault-handler/**
+node_modules/segfault-handler/build/**
 **/*.map
 .gitignore
 AGENTS.md
