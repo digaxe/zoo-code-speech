@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { defaultWhisperModelPath, isFile } from "./setup";
 import { GroqProvider, TranscriptionProvider, WhisperCppProvider } from "./transcription";
 
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
@@ -13,11 +14,19 @@ export const PROVIDERS: readonly ProviderRegistration[] = [
   {
     id: "whisperCpp",
     label: "Whisper.cpp (local)",
-    create: () => {
+    create: async (context) => {
       const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+      const configured = config.get("whisperModel", "");
+      let model = configured.trim();
+      if (!model) {
+        const cached = defaultWhisperModelPath(context);
+        if (await isFile(cached)) {
+          model = cached;
+        }
+      }
       return new WhisperCppProvider(
-        config.get("whisperExecutable", "whisper-cli.exe"),
-        config.get("whisperModel", ""),
+        config.get("whisperExecutable", "").trim() || defaultWhisperExecutable(),
+        model,
         config.get("language", "auto"),
       );
     },
@@ -53,4 +62,8 @@ export async function createProvider(context: vscode.ExtensionContext): Promise<
     throw new Error(`Unknown provider "${selected}". Supported providers: ${providerIds().join(", ")}.`);
   }
   return await registration.create(context);
+}
+
+export function defaultWhisperExecutable(): string {
+  return process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";
 }

@@ -2,6 +2,15 @@
 
 All notable changes to the Zoo Code Speech extension are documented here.
 
+## [Unreleased]
+
+- Recording now works on Windows, macOS and Linux using the `naudiodon` native
+  library instead of a PowerShell script.
+- Added **Zoo Code Speech: Download whisper model** to fetch the local model
+  automatically.
+- Providers are now registered in one list, so adding a provider is simpler.
+- Insertion logic moved into its own module.
+
 ## [0.0.1] - 2026-12-02
 
 - Initial release.

@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import { insertIntoZooCodeInput } from "./insert";
 import { createProvider, providerLabel } from "./providers";
 import { Recorder } from "./recorder";
+import { registerWhisperSetup } from "./setup";
 
 const START_RECORDING = "zooCodeSpeech.startRecording";
 const STOP_RECORDING = "zooCodeSpeech.stopRecording";
@@ -282,6 +283,7 @@ export function activate(context: vscode.ExtensionContext): void {
         void vscode.window.showInformationMessage("Zoo Code Speech: Groq API key saved.");
       }
     }),
+    registerWhisperSetup(context),
     vscode.commands.registerCommand("zooCodeSpeech.open", () =>
       state === "idle" ? startRecording() : stopRecording(),
     ),

@@ -24,7 +24,16 @@ export class WhisperCppProvider implements TranscriptionProvider {
       throw new Error("Set Zoo Code Speech: Whisper Executable in Settings.");
     }
     if (!this.model.trim()) {
-      throw new Error("Set Zoo Code Speech: Whisper Model to a downloaded GGML model in Settings.");
+      throw new Error(
+        "Set Zoo Code Speech: Whisper Model to a GGML model, or run Zoo Code Speech: Download whisper model.",
+      );
+    }
+    if (looksLikePath(this.executable)) {
+      try {
+        await access(this.executable, constants.R_OK);
+      } catch {
+        throw new Error(`Cannot run the Whisper executable: ${this.executable}`);
+      }
     }
     try {
       await access(this.model, constants.R_OK);
@@ -153,4 +162,8 @@ function fetchFailureHint(cause: string): string {
     return `${cause} — a proxy error occurred`;
   }
   return cause || "unknown network error";
+}
+
+function looksLikePath(value: string): boolean {
+  return value.includes("/") || value.includes("\\");
 }
