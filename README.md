@@ -74,6 +74,22 @@ to Groq over HTTPS for transcription, and Groq's data handling policies apply.
 Silence is estimated from microphone audio level, so loud background noise can
 delay automatic stopping.
 
+## Manual steps and troubleshooting
+
+Most people only need **Zoo Code Speech: Download whisper**. These situations need
+a manual step:
+
+| Situation | What to do |
+|---|---|
+| Linux: inserting text fails and the error mentions `xdotool` | Install it with your package manager, for example `sudo apt install xdotool`. The extension uses it to send the paste shortcut. It works on X11. In a native Wayland session the shortcut may not reach VS Code, so use an X11 session. |
+| macOS: the text is not inserted, or macOS asks for permission | The extension sends the paste shortcut with `osascript`, which macOS usually only allows after you enable VS Code under System Settings, Privacy & Security, Accessibility. Allow Microphone access for VS Code in the same place. |
+| ARM Windows or ARM Linux: no engine is downloaded | Build or install `whisper-cli` yourself (see the [whisper.cpp source](https://github.com/ggml-org/whisper.cpp)) and set **Zoo Code Speech: Whisper Executable** to its full path. |
+| The downloaded engine closes immediately on an old computer | The Windows, Linux and Intel Mac engines need a CPU with AVX2. Build whisper.cpp for your own CPU and set **Zoo Code Speech: Whisper Executable**, or switch to the Groq provider. |
+| Linux: the engine fails with a `GLIBC` version error | The Linux engine is built on Ubuntu 22.04 and needs glibc 2.35 or newer. Build whisper.cpp on your system and set **Zoo Code Speech: Whisper Executable**. |
+| The download fails with HTTP 404 | The engine file is not on the release this extension version points to. Update the extension, or set **Zoo Code Speech: Whisper Executable** to an engine you installed yourself. |
+| The model download was interrupted or failed | Run **Zoo Code Speech: Download whisper** again. |
+| You do not want a local engine or model at all | Use the Groq provider: run **Zoo Code Speech: Set Groq API Key**, set **Zoo Code Speech: Provider** to `groq`, and nothing needs to be downloaded. Audio is uploaded to Groq. |
+
 ## Building and installing locally
 
 1. Run `npm install` in this extension folder.
