@@ -6,10 +6,11 @@ import * as vscode from "vscode";
 const WHISPER_MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin";
 const WHISPER_MODEL_NAME = "ggml-small.bin";
 // GitHub repo that hosts the prebuilt whisper binaries produced by
-// .github/workflows/build-whisper-mac.yml. The repo must be public so the
-// extension can download the binaries.
+// .github/workflows/build-whisper.yml. The repo must be public so the
+// extension can download the binaries. WHISPER_RELEASE_TAG must be the tag
+// whose release contains every binary named in whisperBinaryName().
 const WHISPER_RELEASE_REPO = "digaxe/zoo-code-speech";
-const WHISPER_RELEASE_TAG = "whisper-v0.0.3";
+const WHISPER_RELEASE_TAG = "whisper-v0.0.4";
 
 export function whisperModelDirectory(context: vscode.ExtensionContext): string {
   return join(context.globalStorageUri.fsPath, "whisper");
@@ -30,6 +31,12 @@ export function defaultWhisperBinaryPath(context: vscode.ExtensionContext): stri
 export function whisperBinaryName(): string | undefined {
   if (process.platform === "darwin") {
     return process.arch === "arm64" ? "whisper-cli-darwin-arm64" : "whisper-cli-darwin-x64";
+  }
+  if (process.platform === "win32" && process.arch === "x64") {
+    return "whisper-cli-win32-x64.exe";
+  }
+  if (process.platform === "linux" && process.arch === "x64") {
+    return "whisper-cli-linux-x64";
   }
   return undefined;
 }

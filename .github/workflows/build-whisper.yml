@@ -1,0 +1,82 @@
+name: Build whisper.cpp
+
+# Builds the standalone whisper-cli binaries that the extension downloads with
+# "Zoo Code Speech: Download whisper". The tag pinned in src/setup.ts
+# (WHISPER_RELEASE_TAG) must match the tag that produced these assets.
+on:
+  push:
+    tags:
+      - "whisper-*"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            output: whisper-cli-darwin-x64
+            src: build/bin/whisper-cli
+            flags: -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF
+          - runner: macos-15
+            output: whisper-cli-darwin-arm64
+            src: build/bin/whisper-cli
+            flags: ""
+          - runner: windows-latest
+            output: whisper-cli-win32-x64.exe
+            src: build/bin/Release/whisper-cli.exe
+            flags: -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          - runner: ubuntu-22.04
+            output: whisper-cli-linux-x64
+            src: build/bin/whisper-cli
+            flags: -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out whisper.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: b5907
+          path: whisper.cpp
+
+      - name: Configure
+        run: cmake -S whisper.cpp -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ${{ matrix.flags }}
+
+      - name: Build
+        run: cmake --build build --config Release --target whisper-cli -j 4
+
+      - name: Rename binary
+        run: cp "${{ matrix.src }}" "${{ matrix.output }}"
+
+      - name: Check dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          otool -L "${{ matrix.output }}"
+          if otool -L "${{ matrix.output }}" | grep -E "libwhisper|libggml|libomp"; then
+            echo "Binary depends on a non-system library"
+            exit 1
+          fi
+
+      - name: Check dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ldd "${{ matrix.output }}"
+          if ldd "${{ matrix.output }}" | grep -E "libwhisper|libggml|libgomp|libstdc\+\+"; then
+            echo "Binary depends on a library the user may not have"
+            exit 1
+          fi
+
+      - name: Verify binary runs standalone
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp "${{ matrix.output }}" "$RUNNER_TEMP/smoke/${{ matrix.output }}"
+          mv build build_hidden
+          "$RUNNER_TEMP/smoke/${{ matrix.output }}" -h > /dev/null
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.output }}
