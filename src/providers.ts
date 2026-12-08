@@ -56,13 +56,13 @@ export function providerIds(): string[] {
 }
 
 export function providerLabel(config: vscode.WorkspaceConfiguration): string {
-  const selected = config.get("provider", "whisperCpp");
+  const selected = config.get("provider", "groq");
   return PROVIDERS.find((provider) => provider.id === selected)?.label ?? selected;
 }
 
 export async function createProvider(context: vscode.ExtensionContext): Promise<TranscriptionProvider> {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
-  const selected = config.get("provider", "whisperCpp");
+  const selected = config.get("provider", "groq");
   const registration = PROVIDERS.find((provider) => provider.id === selected);
   if (!registration) {
     throw new Error(`Unknown provider "${selected}". Supported providers: ${providerIds().join(", ")}.`);

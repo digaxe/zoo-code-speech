@@ -1,7 +1,7 @@
 {
   "name": "zoo-code-speech",
   "displayName": "Zoo Code Speech",
-  "description": "Transcribe speech locally and insert it into the Zoo Code chat input.",
+  "description": "Record speech and insert the transcription into the Zoo Code chat input.",
   "version": "0.0.1",
   "publisher": "digaxe",
   "license": "MIT",
@@ -83,7 +83,7 @@
               "Transcribe locally with whisper.cpp. Audio stays on this machine.",
               "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
             ],
-            "default": "whisperCpp",
+            "default": "groq",
             "scope": "application",
             "order": 1,
             "description": "Speech-to-text provider."

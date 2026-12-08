@@ -326,7 +326,7 @@ function micLevelColor(level: number): string {
 
 function buildPanel(state: State, lastValidTranscript: string | undefined): vscode.MarkdownString {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
-  const usesGroq = config.get<string>("provider", "whisperCpp") === "groq";
+  const usesGroq = config.get<string>("provider", "groq") === "groq";
   const executable = config.get<string>("whisperExecutable", "whisper-cli.exe").trim();
   const model = usesGroq
     ? config.get<string>("groqModel", "whisper-large-v3-turbo").trim()
