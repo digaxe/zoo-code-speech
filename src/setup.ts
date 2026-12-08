@@ -9,6 +9,7 @@ const WHISPER_MODEL_NAME = "ggml-small.bin";
 // .github/workflows/build-whisper-mac.yml. The repo must be public so the
 // extension can download the binaries.
 const WHISPER_RELEASE_REPO = "digaxe/zoo-code-speech";
+const WHISPER_RELEASE_TAG = "whisper-v0.0.3";
 
 export function whisperModelDirectory(context: vscode.ExtensionContext): string {
   return join(context.globalStorageUri.fsPath, "whisper");
@@ -69,7 +70,7 @@ export async function downloadWhisperBinary(
     return target;
   }
   await mkdir(whisperBinaryDirectory(context), { recursive: true });
-  const url = `https://github.com/${WHISPER_RELEASE_REPO}/releases/latest/download/${name}`;
+  const url = `https://github.com/${WHISPER_RELEASE_REPO}/releases/download/${WHISPER_RELEASE_TAG}/${name}`;
   await downloadToFile(url, target, "engine", progress, token);
   await chmod(target, 0o755);
   return target;

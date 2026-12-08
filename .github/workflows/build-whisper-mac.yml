@@ -24,13 +24,20 @@ jobs:
           path: whisper.cpp
 
       - name: Configure
-        run: cmake -S whisper.cpp -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S whisper.cpp -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
 
       - name: Build
-        run: cmake --build build --config Release -j 2
+        run: cmake --build build --config Release -j 4
 
       - name: Rename binary
         run: cp build/bin/whisper-cli ${{ matrix.output }}
+
+      - name: Verify binary runs standalone
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp "${{ matrix.output }}" "$RUNNER_TEMP/smoke/whisper-cli"
+          mv build build_hidden
+          "$RUNNER_TEMP/smoke/whisper-cli" -h > /dev/null
 
       - name: Upload to release
         uses: softprops/action-gh-release@v2
