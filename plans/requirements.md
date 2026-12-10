@@ -22,17 +22,8 @@
 |---|---|
 | 1, 2, 6, 7, 8 | OK |
 | 3, 4 Groq | OK |
-| 4 Lokalni whisper + izbor providera | **Obrisano greškom — vratiti** |
+| 4 Lokalni whisper + izbor providera | OK |
 | 4 Treći provider (mjesto) | OK ([`src/providers.ts`](../src/providers.ts)) |
-| 5 Download whisper | **Obrisano greškom — vratiti** |
-| 9 Build workflow | **Obrisano greškom — vratiti** |
+| 5 Download whisper | OK |
+| 9 Build workflow | OK |
 | 10 CHANGELOG prazan | OK |
-
-## Šta vratiti
-
-- [`src/setup.ts`](../src/setup.ts) (Download whisper)
-- [`.github/workflows/build-whisper.yml`](../.github/workflows/build-whisper.yml)
-- U [`package.json`](../package.json): komanda `downloadWhisper` i postavke `provider`, `groqModel`, `whisperExecutable`, `whisperModel`
-- Lokalni provider u [`src/transcription.ts`](../src/transcription.ts) i [`src/providers.ts`](../src/providers.ts)
-- Izbor providera i registraciju Download komande u [`src/extension.ts`](../src/extension.ts)
-- Kratku sekciju o lokalnom whisperu u [`README.md`](../README.md) (bez savjeta o modelima)

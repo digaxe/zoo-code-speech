@@ -16,6 +16,8 @@ Snimi glas i tekst završi u Zoo Code chatu. Radi na Windows, macOS i Linux.
 - Klikni **Zoo** u status baru, pričaj, pa klikni stop da se tekst ubaci,
   ili strelicu gore da se odmah i pošalje.
 - Jezik: postavka **Language**, default `auto` sam prepoznaje.
+- Auto-stop: postavka **Auto Stop Enabled** (default isključeno) sama
+  zaustavi snimanje nakon tišine (dužina u **Silence Timeout Seconds**).
 
 ## Privatnost
 
@@ -28,6 +30,7 @@ da se pretvori u tekst i briše se poslije.
 |---|---|
 | Linux: tekst se ne ubaci i javi se `xdotool` | Instaliraj ga: `sudo apt install xdotool`. Radi na X11. |
 | macOS: tekst se ne ubaci | Dozvoli VS Code u System Settings → Privacy & Security → Accessibility, i Microphone. |
+| ARM mašine (Windows/Linux) | Lokalni whisper nema gotov engine za njih — svjesno prihvaćen kompromis, za sada se ne rješava. |
 
 ## Lokalni build
 
