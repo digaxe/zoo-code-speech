@@ -1,5 +1,7 @@
 .vscode/**
 src/**
+plans/**
+scripts/**
 tests/**
 tsconfig.json
 node_modules/**

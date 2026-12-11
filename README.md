@@ -1,39 +1,54 @@
 # Zoo Code Speech
 
-Snimi glas i tekst završi u Zoo Code chatu. Radi na Windows, macOS i Linux.
+Record your voice and the text ends up in the Zoo Code chat. Works on Windows, macOS and Linux.
 
-## Postavljanje (jednom)
+Developed and maintained by Sikira. Published by digAXE.
 
-1. Instaliraj ekstenziju.
-2. Izaberi provider u postavkama:
-   - **Groq** (default) — pokreni **Zoo Code Speech: Set Groq API Key** i unesi ključ.
-     Ključ se čuva u VS Code secret storage, ne u postavkama.
-   - **Lokalni whisper** — pokreni **Zoo Code Speech: Download whisper**.
-     Skine model i engine i sam popuni postavke. Snimak ne izlazi s računara.
+## Setup (once)
 
-## Korištenje
+1. Install the extension.
+2. Choose a provider in the settings:
+   - **Groq** (default) — run **Zoo Code Speech: Set Groq API Key** and enter the key.
+     The key is stored in VS Code secret storage, not in the settings.
+   - **Local whisper** — run **Zoo Code Speech: Download whisper**.
+     It downloads the model and engine and fills in the settings itself. The recording never leaves the machine.
 
-- Klikni **Zoo** u status baru, pričaj, pa klikni stop da se tekst ubaci,
-  ili strelicu gore da se odmah i pošalje.
-- Jezik: postavka **Language**, default `auto` sam prepoznaje.
-- Auto-stop: postavka **Auto Stop Enabled** (default isključeno) sama
-  zaustavi snimanje nakon tišine (dužina u **Silence Timeout Seconds**).
+## Usage
 
-## Privatnost
+- Click **Zoo** in the status bar, speak, then click stop to insert the text,
+  or the up arrow to send it right away.
+- Language: the **Language** setting; the default `auto` detects it automatically.
+- Auto-stop: the **Auto Stop Enabled** setting (off by default) stops
+  recording after silence (duration in **Silence Timeout Seconds**).
 
-S lokalnim whisperom snimak ostaje na računaru. S Groqom se šalje Groq-u
-da se pretvori u tekst i briše se poslije.
+## Known limitation
 
-## Napomene po platformama
+Zoo Code has no public API for inserting text into its chat input. Zoo Code Speech
+therefore uses the clipboard and simulated keyboard shortcuts (paste, then Enter for
+Send). If focus moves to another window, the text or Enter may go there. This is a
+known limitation of the current integration. Use Stop (insert only) to review the text
+before sending.
 
-| Problem | Rješenje |
+## Privacy
+
+- **Local whisper:** the audio is transcribed on your computer and never leaves it.
+- **Groq:** the audio is sent to Groq for transcription using your API key. See Groq's
+  data policy for how long it retains data. The key is stored in VS Code secret storage.
+- Temporary recordings are deleted after the text is inserted. After a failure the
+  recording is kept so you can retry or discard it.
+- The last transcript is kept in memory for recovery.
+- Inserting text temporarily uses the system clipboard and restores its previous content.
+
+## Platform notes
+
+| Problem | Solution |
 |---|---|
-| Linux: tekst se ne ubaci i javi se `xdotool` | Instaliraj ga: `sudo apt install xdotool`. Radi na X11. |
-| macOS: tekst se ne ubaci | Dozvoli VS Code u System Settings → Privacy & Security → Accessibility, i Microphone. |
-| ARM mašine (Windows/Linux) | Lokalni whisper nema gotov engine za njih — svjesno prihvaćen kompromis, za sada se ne rješava. |
+| Linux: the text is not inserted and `xdotool` is reported | Install it: `sudo apt install xdotool`. Works on X11. |
+| macOS: the text is not inserted | Allow VS Code in System Settings → Privacy & Security → Accessibility, and Microphone. |
+| ARM machines (Windows/Linux) | Local whisper has no prebuilt engine for them — a knowingly accepted trade-off, not addressed for now. |
 
-## Lokalni build
+## Local build
 
 1. `npm install`
 2. `npm run compile`
-3. `npx --yes @vscode/vsce package` pa instaliraj `.vsix` fajl.
+3. `npx --yes @vscode/vsce package` then install the `.vsix` file.

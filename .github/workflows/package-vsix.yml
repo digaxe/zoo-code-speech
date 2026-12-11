@@ -1,0 +1,61 @@
+name: Package VSIX
+
+# Builds one platform-specific .vsix per target. The naudiodon native module has to be
+# built on the same OS and architecture it is shipped for, so every target runs on its
+# own runner. Download the .vsix files from the run's artifacts and upload each one to
+# the Marketplace.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: win32-x64
+          - runner: macos-15-intel
+            target: darwin-x64
+          - runner: macos-15
+            target: darwin-arm64
+          - runner: ubuntu-22.04
+            target: linux-x64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install audio headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the native module
+        run: test -f node_modules/naudiodon/build/Release/naudiodon.node
+
+      - name: Compile
+        run: npm run compile
+
+      - name: Package
+        run: npx --yes @vscode/vsce package --target ${{ matrix.target }} --pre-release
+
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ matrix.target }}
+          path: "*.vsix"
+          if-no-files-found: error

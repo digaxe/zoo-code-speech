@@ -4,6 +4,7 @@
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
   "version": "0.0.1",
   "publisher": "digaxe",
+  "author": "Sikira",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
