@@ -2,7 +2,7 @@
   "name": "zoo-code-speech",
   "displayName": "Zoo Code Speech",
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "publisher": "digaxe",
   "author": "Sikira",
   "license": "MIT",
@@ -20,7 +20,6 @@
     "ui"
   ],
   "icon": "icon.png",
-  "preview": true,
   "repository": {
     "type": "git",
     "url": "https://github.com/digaxe/zoo-code-speech"

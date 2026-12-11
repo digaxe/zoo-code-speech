@@ -1,3 +1,5 @@
 # Change Log
 
-All notable changes to the Zoo Code Speech extension are documented here.
+## 1.0.0 - 2026-12-11
+
+- First public release.
