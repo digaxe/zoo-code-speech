@@ -1,0 +1,29 @@
+# Zoo Code Speech — Requirements
+
+## What the plugin does (essentials only)
+
+1. **Audio recording is built in.** Install the plugin, it records right away. No configuration needed.
+2. **The same on all platforms.** Windows, macOS, Linux — the same principle of operation.
+3. **The recording is sent to a provider** that converts it to text. The provider is a replaceable and unimportant detail.
+4. **The user chooses the provider in the settings:**
+   - **Groq** — primary (API key, once).
+   - **Local whisper** — audio stays on the machine.
+   - **Third** — a slot to add later, without touching the rest.
+5. **The "Download whisper" command must exist.** It downloads the model and engine for the local provider and fills in the settings itself.
+6. **The text goes into the Zoo Code chat.** Stop = insert. Arrow = insert and send.
+7. **Status bar:** Zoo button, stop, send, microphone level.
+8. **Auto-stop after silence** (optional, off by default).
+9. **The Whisper engine is built once** and downloaded from the release. It is not built every time.
+10. **No CHANGELOG, versions or "this/that is done"** until it is ready for release.
+
+## Status
+
+| Item | Status |
+|---|---|
+| 1, 2, 6, 7, 8 | OK |
+| 3, 4 Groq | OK |
+| 4 Local whisper + provider selection | OK |
+| 4 Third provider (slot) | OK ([`src/providers.ts`](../src/providers.ts)) |
+| 5 Download whisper | OK |
+| 9 Build workflow | OK |
+| 10 CHANGELOG empty | OK |

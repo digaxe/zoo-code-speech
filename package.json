@@ -1,0 +1,173 @@
+{
+  "name": "zoo-code-speech-dictation",
+  "displayName": "Zoo Code Speech Dictation",
+  "description": "Record speech and insert the transcription into the Zoo Code chat input.",
+  "version": "1.0.0",
+  "publisher": "digaxe",
+  "author": "Sikira",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/digaxe/zoo-code-speech"
+  },
+  "bugs": {
+    "url": "https://github.com/digaxe/zoo-code-speech/issues"
+  },
+  "homepage": "https://github.com/digaxe/zoo-code-speech#readme",
+  "keywords": [
+    "speech",
+    "speech-to-text",
+    "whisper",
+    "dictation",
+    "zoo code"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "zooCodeSpeech.open",
+        "title": "Zoo Code Speech: Start / finish recording",
+        "icon": "$(mic)"
+      },
+      {
+        "command": "zooCodeSpeech.discardRecording",
+        "title": "Zoo Code Speech: Discard recording after an error"
+      },
+      {
+        "command": "zooCodeSpeech.restoreLastTranscript",
+        "title": "Zoo Code Speech: Restore last transcript"
+      },
+      {
+        "command": "zooCodeSpeech.sendRecording",
+        "title": "Zoo Code Speech: Transcribe and send"
+      },
+      {
+        "command": "zooCodeSpeech.openSettings",
+        "title": "Zoo Code Speech: Open settings",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "zooCodeSpeech.setGroqApiKey",
+        "title": "Zoo Code Speech: Set Groq API Key"
+      },
+      {
+        "command": "zooCodeSpeech.downloadWhisper",
+        "title": "Zoo Code Speech: Download whisper",
+        "icon": "$(cloud-download)"
+      }
+    ],
+    "configuration": [
+      {
+        "title": "Zoo Code Speech: Transcription",
+        "properties": {
+          "zooCodeSpeech.provider": {
+            "type": "string",
+            "enum": [
+              "whisperCpp",
+              "groq"
+            ],
+            "enumDescriptions": [
+              "Transcribe locally with whisper.cpp. Audio stays on this machine.",
+              "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
+            ],
+            "default": "groq",
+            "scope": "application",
+            "order": 1,
+            "description": "Speech-to-text provider."
+          },
+          "zooCodeSpeech.language": {
+            "type": "string",
+            "default": "auto",
+            "scope": "application",
+            "order": 2,
+            "description": "Whisper input language code, such as bs, hr, sr or en; use auto for detection."
+          },
+          "zooCodeSpeech.groqModel": {
+            "type": "string",
+            "enum": [
+              "whisper-large-v3-turbo",
+              "whisper-large-v3"
+            ],
+            "default": "whisper-large-v3-turbo",
+            "scope": "application",
+            "order": 3,
+            "description": "Groq Whisper model used when the provider is groq."
+          },
+          "zooCodeSpeech.whisperExecutable": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "order": 4,
+            "description": "Path to the whisper.cpp CLI (whisper-cli.exe on Windows, whisper-cli on macOS and Linux), or its name if it is on PATH. On macOS, run Zoo Code Speech: Download whisper to fetch it automatically."
+          },
+          "zooCodeSpeech.whisperModel": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "order": 5,
+            "description": "Full path to a multilingual whisper.cpp GGML model, for example ggml-small.bin. Run Zoo Code Speech: Download whisper to download one automatically."
+          }
+        }
+      },
+      {
+        "title": "Zoo Code Speech: Recording",
+        "properties": {
+          "zooCodeSpeech.autoStopEnabled": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "order": 1,
+            "description": "Stop recording automatically after a pause. When enabled, recording stops after the number of seconds of silence set in Silence Timeout Seconds following detected speech."
+          },
+          "zooCodeSpeech.silenceTimeoutSeconds": {
+            "type": "number",
+            "default": 5,
+            "minimum": 1,
+            "maximum": 600,
+            "scope": "application",
+            "order": 2,
+            "description": "Seconds of silence that trigger the automatic stop, used only when Auto Stop Enabled is on."
+          }
+        }
+      },
+      {
+        "title": "Zoo Code Speech: Display",
+        "properties": {
+          "zooCodeSpeech.showLevelMeter": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "order": 1,
+            "description": "Brighten the microphone icon in the status bar with the live input level while recording."
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "postinstall": "node scripts/shim-segfault-handler.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.6",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "naudiodon": "^2.3.6"
+  }
+}
