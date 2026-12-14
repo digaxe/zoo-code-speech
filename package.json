@@ -2,7 +2,7 @@
   "name": "zoo-code-speech-dictation",
   "displayName": "Zoo Code Speech Dictation",
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "digaxe",
   "author": "Sikira",
   "license": "MIT",
@@ -61,7 +61,7 @@
       },
       {
         "command": "zooCodeSpeech.setGroqApiKey",
-        "title": "Zoo Code Speech: Set Groq API Key"
+        "title": "Zoo Code Speech: Enter Groq API Key"
       },
       {
         "command": "zooCodeSpeech.downloadWhisper",
@@ -81,7 +81,7 @@
             ],
             "enumDescriptions": [
               "Transcribe locally with whisper.cpp. Audio stays on this machine.",
-              "Transcribe with the Groq API. Audio is sent to Groq; the API key is set with Zoo Code Speech: Set Groq API Key."
+              "Transcribe with the Groq API. Audio is sent to Groq; the API key is entered with Zoo Code Speech: Enter Groq API Key."
             ],
             "default": "groq",
             "scope": "application",

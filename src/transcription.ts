@@ -70,7 +70,7 @@ export class GroqProvider implements TranscriptionProvider {
 
   async validate(): Promise<void> {
     if (!this.apiKey.trim()) {
-      throw new Error("Set the Groq API key with Zoo Code Speech: Set Groq API Key.");
+      throw new Error("Groq API key is not set. Enter it with Zoo Code Speech: Enter Groq API Key.");
     }
     if (!this.model.trim()) {
       throw new Error("Set Zoo Code Speech: Groq Model in Settings.");

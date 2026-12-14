@@ -8,8 +8,10 @@ Developed and maintained by Sikira. Published by digAXE.
 
 1. Install the extension.
 2. Choose a provider in the settings:
-   - **Groq** (default) — run **Zoo Code Speech: Set Groq API Key** and enter the key.
-     The key is stored in VS Code secret storage, not in the settings.
+   - **Groq** (default) — run **Zoo Code Speech: Enter Groq API Key** and enter the key.
+     The key is stored in VS Code secret storage, not in the settings. If the key is not
+     set, the extension shows a message with an **Enter Groq API Key** button; the same
+     action is in the Zoo button hover panel.
    - **Local whisper** — run **Zoo Code Speech: Download whisper**.
      It downloads the model and engine and fills in the settings itself. The recording never leaves the machine.
 

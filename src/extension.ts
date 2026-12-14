@@ -47,6 +47,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let disposed = false;
   let micLevelValue = 0;
   let micLevelAt = 0;
+  let groqKeySet = true;
   const alignment = vscode.StatusBarAlignment.Right;
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
@@ -72,10 +73,15 @@ export function activate(context: vscode.ExtensionContext): void {
   sendButton.name = "Zoo: Send Recording";
   sendButton.text = "$(arrow-up)";
 
+  async function refreshGroqKeyStatus(): Promise<void> {
+    groqKeySet = Boolean((await context.secrets.get(GROQ_API_KEY_SECRET))?.trim());
+    updateButtons();
+  }
+
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
     updateMicIndicator();
-    recordButton.tooltip = buildPanel(state, lastValidTranscript);
+    recordButton.tooltip = buildPanel(state, lastValidTranscript, groqKeySet);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
@@ -132,6 +138,12 @@ export function activate(context: vscode.ExtensionContext): void {
     state = "starting";
     updateButtons();
     try {
+      if (await groqKeyMissing(context)) {
+        state = "idle";
+        updateButtons();
+        await promptForGroqKey();
+        return;
+      }
       await (await createProvider(context)).validate();
       directory = await mkdtemp(join(tmpdir(), "zoo-code-speech-"));
       recorder = new Recorder(
@@ -188,6 +200,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
   async function finishRecording(send: boolean): Promise<void> {
     if (state !== "recording" && state !== "retry") {
+      return;
+    }
+    if (await groqKeyMissing(context)) {
+      await promptForGroqKey();
       return;
     }
     const wasRecording = state === "recording";
@@ -280,6 +296,7 @@ export function activate(context: vscode.ExtensionContext): void {
       });
       if (key?.trim()) {
         await context.secrets.store(GROQ_API_KEY_SECRET, key.trim());
+        await refreshGroqKeyStatus();
         void vscode.window.showInformationMessage("Zoo Code Speech: Groq API key saved.");
       }
     }),
@@ -289,13 +306,37 @@ export function activate(context: vscode.ExtensionContext): void {
     ),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("zooCodeSpeech")) {
-        updateButtons();
+        void refreshGroqKeyStatus();
       }
     }),
   );
   updateButtons();
   for (const item of items) {
     item.show();
+  }
+  void refreshGroqKeyStatus().then(() => {
+    if (groqSelected() && !groqKeySet) {
+      void promptForGroqKey();
+    }
+  });
+}
+
+function groqSelected(): boolean {
+  return vscode.workspace.getConfiguration("zooCodeSpeech").get("provider", "groq") === "groq";
+}
+
+async function groqKeyMissing(context: vscode.ExtensionContext): Promise<boolean> {
+  const key = await context.secrets.get(GROQ_API_KEY_SECRET);
+  return groqSelected() && !key?.trim();
+}
+
+async function promptForGroqKey(): Promise<void> {
+  const choice = await vscode.window.showWarningMessage(
+    "Zoo Code Speech: Groq API key is not set. Enter it to transcribe with Groq.",
+    "Enter Groq API Key",
+  );
+  if (choice === "Enter Groq API Key") {
+    await vscode.commands.executeCommand(SET_GROQ_API_KEY);
   }
 }
 
@@ -324,7 +365,7 @@ function micLevelColor(level: number): string {
   return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function buildPanel(state: State, lastValidTranscript: string | undefined): vscode.MarkdownString {
+function buildPanel(state: State, lastValidTranscript: string | undefined, groqKeySet: boolean): vscode.MarkdownString {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
   const usesGroq = config.get<string>("provider", "groq") === "groq";
   const executable = config.get<string>("whisperExecutable", "whisper-cli.exe").trim();
@@ -347,16 +388,20 @@ function buildPanel(state: State, lastValidTranscript: string | undefined): vsco
     actions.push(`[$(arrow-up) Retry and send](command:${SEND_RECORDING})`);
     actions.push(`[$(trash) Discard recording](command:${DISCARD_RECORDING})`);
   }
+  if (usesGroq && !groqKeySet) {
+    actions.push(`[$(key) Enter Groq API Key](command:${SET_GROQ_API_KEY})`);
+  }
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);
   panel.appendMarkdown(`---\n\n`);
   panel.appendMarkdown(`**Provider:** ${providerLabel(config)}\n\n`);
   if (usesGroq) {
+    panel.appendMarkdown(`**API key:** ${groqKeySet ? "$(check) set" : "$(warning) not set"}\n\n`);
     panel.appendMarkdown(`**Model:** ${model ? `\`${model}\`` : "_not set_"}\n\n`);
   } else {
     panel.appendMarkdown(`**Model:** ${model ? `\`${basename(model)}\`` : "_not set_"}\n\n`);

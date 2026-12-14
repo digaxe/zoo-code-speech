@@ -6,7 +6,8 @@
 2. **The same on all platforms.** Windows, macOS, Linux — the same principle of operation.
 3. **The recording is sent to a provider** that converts it to text. The provider is a replaceable and unimportant detail.
 4. **The user chooses the provider in the settings:**
-   - **Groq** — primary (API key, once).
+   - **Groq** — primary (API key, once; when the key is missing the extension shows a message
+     with an Enter Groq API Key button, and the same action is in the hover panel and Command Palette).
    - **Local whisper** — audio stays on the machine.
    - **Third** — a slot to add later, without touching the rest.
 5. **The "Download whisper" command must exist.** It downloads the model and engine for the local provider and fills in the settings itself.
