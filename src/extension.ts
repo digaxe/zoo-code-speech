@@ -14,6 +14,7 @@ const DISCARD_RECORDING = "zooCodeSpeech.discardRecording";
 const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
 const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
 const RESTORE_LAST_TRANSCRIPT = "zooCodeSpeech.restoreLastTranscript";
+const DOWNLOAD_WHISPER = "zooCodeSpeech.downloadWhisper";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 // Smoothed levels below QUIET_LEVEL show the plain mic icon. Levels from QUIET_LEVEL to FULL_LEVEL
@@ -391,10 +392,13 @@ function buildPanel(state: State, lastValidTranscript: string | undefined, groqK
   if (usesGroq && !groqKeySet) {
     actions.push(`[$(key) Enter Groq API Key](command:${SET_GROQ_API_KEY})`);
   }
+  if (!usesGroq) {
+    actions.push(`[$(cloud-download) Download whisper](command:${DOWNLOAD_WHISPER})`);
+  }
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY, DOWNLOAD_WHISPER] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);

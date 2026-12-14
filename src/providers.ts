@@ -16,16 +16,16 @@ export const PROVIDERS: readonly ProviderRegistration[] = [
     label: "Whisper.cpp (local)",
     create: async (context) => {
       const config = vscode.workspace.getConfiguration("zooCodeSpeech");
-      const configured = config.get("whisperModel", "");
-      let model = configured.trim();
+      const configuredModel = config.get("whisperModel", "").trim();
+      let model = (await usableLocalPath(configuredModel)) ? configuredModel : "";
       if (!model) {
         const cached = defaultWhisperModelPath(context);
         if (await isFile(cached)) {
           model = cached;
         }
       }
-      const executableSetting = config.get("whisperExecutable", "").trim();
-      let executable = executableSetting;
+      const configuredExecutable = config.get("whisperExecutable", "").trim();
+      let executable = (await usableLocalPath(configuredExecutable)) ? configuredExecutable : "";
       if (!executable) {
         const downloaded = defaultWhisperBinaryPath(context);
         executable = (await isFile(downloaded)) ? downloaded : defaultWhisperExecutable();
@@ -72,4 +72,15 @@ export async function createProvider(context: vscode.ExtensionContext): Promise<
 
 export function defaultWhisperExecutable(): string {
   return process.platform === "win32" ? "whisper-cli.exe" : "whisper-cli";
+}
+
+// Settings Sync used to carry paths between machines, so a configured value can be a
+// Windows path on macOS and vice versa. A path-like value that does not exist on this
+// machine is ignored so the defaults are used instead; bare command names are kept
+// because they are resolved through PATH.
+async function usableLocalPath(value: string): Promise<boolean> {
+  if (!value || !/[\\/]/.test(value)) {
+    return true;
+  }
+  return await isFile(value);
 }
