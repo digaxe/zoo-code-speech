@@ -30,9 +30,11 @@ export class WhisperCppProvider implements TranscriptionProvider {
     }
     if (looksLikePath(this.executable)) {
       try {
-        await access(this.executable, constants.R_OK);
+        await access(this.executable, constants.X_OK);
       } catch {
-        throw new Error(`Cannot run the Whisper executable: ${this.executable}`);
+        throw new Error(
+          `Cannot run the Whisper executable: ${this.executable} (the file must be executable)`,
+        );
       }
     }
     try {

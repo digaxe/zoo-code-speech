@@ -14,6 +14,9 @@ Developed and maintained by Sikira. Published by digAXE.
      action is in the Zoo button hover panel.
    - **Local whisper** — run **Zoo Code Speech: Download whisper**.
      It downloads the model and engine and fills in the settings itself. The recording never leaves the machine.
+   - **macOS only** — recording uses the `ffmpeg` or `sox` command line tool. If neither is
+     installed, the extension offers an **Install recording tool** button that runs
+     `brew install ffmpeg` for you (or you can choose sox).
 
 ## Usage
 
@@ -47,6 +50,7 @@ before sending.
 |---|---|
 | Linux: the text is not inserted and `xdotool` is reported | Install it: `sudo apt install xdotool`. Works on X11. |
 | macOS: the text is not inserted | Allow VS Code in System Settings → Privacy & Security → Accessibility, and Microphone. |
+| macOS: recording does not start | Recording needs `ffmpeg` (or `sox`). Use the Install button shown by the extension, or run `brew install ffmpeg`. |
 | ARM machines (Windows/Linux) | Local whisper has no prebuilt engine for them — a knowingly accepted trade-off, not addressed for now. |
 
 ## Local build

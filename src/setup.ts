@@ -74,6 +74,9 @@ export async function downloadWhisperBinary(
   }
   const target = defaultWhisperBinaryPath(context);
   if (await isFile(target)) {
+    // A binary downloaded by an older version may exist without the execute
+    // bit; repair it instead of skipping.
+    await chmod(target, 0o755);
     return target;
   }
   await mkdir(whisperBinaryDirectory(context), { recursive: true });

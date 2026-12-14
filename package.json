@@ -2,7 +2,7 @@
   "name": "zoo-code-speech-dictation",
   "displayName": "Zoo Code Speech Dictation",
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "publisher": "digaxe",
   "author": "Sikira",
   "license": "MIT",
@@ -66,6 +66,11 @@
       {
         "command": "zooCodeSpeech.downloadWhisper",
         "title": "Zoo Code Speech: Download whisper",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "zooCodeSpeech.installRecorder",
+        "title": "Zoo Code Speech: Install recording tool (macOS)",
         "icon": "$(cloud-download)"
       }
     ],

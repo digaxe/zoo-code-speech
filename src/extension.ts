@@ -4,7 +4,7 @@ import { basename, join } from "path";
 import * as vscode from "vscode";
 import { insertIntoZooCodeInput } from "./insert";
 import { createProvider, providerLabel } from "./providers";
-import { Recorder } from "./recorder";
+import { detectMacRecorder, hasHomebrew, Recorder } from "./recorder";
 import { registerWhisperSetup } from "./setup";
 
 const START_RECORDING = "zooCodeSpeech.startRecording";
@@ -15,6 +15,7 @@ const OPEN_SETTINGS = "zooCodeSpeech.openSettings";
 const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
 const RESTORE_LAST_TRANSCRIPT = "zooCodeSpeech.restoreLastTranscript";
 const DOWNLOAD_WHISPER = "zooCodeSpeech.downloadWhisper";
+const INSTALL_RECORDER = "zooCodeSpeech.installRecorder";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 // Smoothed levels below QUIET_LEVEL show the plain mic icon. Levels from QUIET_LEVEL to FULL_LEVEL
@@ -49,6 +50,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let micLevelValue = 0;
   let micLevelAt = 0;
   let groqKeySet = true;
+  let recordingToolMissing = false;
   const alignment = vscode.StatusBarAlignment.Right;
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
@@ -79,10 +81,14 @@ export function activate(context: vscode.ExtensionContext): void {
     updateButtons();
   }
 
+  function refreshRecordingTool(): void {
+    recordingToolMissing = process.platform === "darwin" && !detectMacRecorder();
+  }
+
   function updateButtons(): void {
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
     updateMicIndicator();
-    recordButton.tooltip = buildPanel(state, lastValidTranscript, groqKeySet);
+    recordButton.tooltip = buildPanel(state, lastValidTranscript, groqKeySet, recordingToolMissing);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
@@ -139,6 +145,13 @@ export function activate(context: vscode.ExtensionContext): void {
     state = "starting";
     updateButtons();
     try {
+      refreshRecordingTool();
+      if (recordingToolMissing) {
+        state = "idle";
+        updateButtons();
+        await promptForRecordingTool();
+        return;
+      }
       if (await groqKeyMissing(context)) {
         state = "idle";
         updateButtons();
@@ -302,6 +315,17 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
     registerWhisperSetup(context),
+    vscode.commands.registerCommand(INSTALL_RECORDER, async () => {
+      if (process.platform !== "darwin") {
+        void vscode.window.showInformationMessage(
+          "Zoo Code Speech: the recording tool is only needed on macOS.",
+        );
+        return;
+      }
+      await promptForRecordingTool();
+      refreshRecordingTool();
+      updateButtons();
+    }),
     vscode.commands.registerCommand("zooCodeSpeech.open", () =>
       state === "idle" ? startRecording() : stopRecording(),
     ),
@@ -311,6 +335,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
   );
+  refreshRecordingTool();
   updateButtons();
   for (const item of items) {
     item.show();
@@ -329,6 +354,38 @@ function groqSelected(): boolean {
 async function groqKeyMissing(context: vscode.ExtensionContext): Promise<boolean> {
   const key = await context.secrets.get(GROQ_API_KEY_SECRET);
   return groqSelected() && !key?.trim();
+}
+
+async function promptForRecordingTool(): Promise<void> {
+  if (!hasHomebrew()) {
+    const choice = await vscode.window.showWarningMessage(
+      "Zoo Code Speech: recording on macOS needs ffmpeg (or sox) and Homebrew is not installed.",
+      "Open brew.sh",
+    );
+    if (choice === "Open brew.sh") {
+      await vscode.env.openExternal(vscode.Uri.parse("https://brew.sh/"));
+    }
+    return;
+  }
+  const choice = await vscode.window.showWarningMessage(
+    "Zoo Code Speech: recording on macOS needs ffmpeg. Install it with Homebrew?",
+    "Install ffmpeg (brew)",
+    "Use sox instead",
+  );
+  if (choice === "Install ffmpeg (brew)") {
+    runBrewInstall("ffmpeg");
+  } else if (choice === "Use sox instead") {
+    runBrewInstall("sox");
+  }
+}
+
+function runBrewInstall(packageName: "ffmpeg" | "sox"): void {
+  const terminal = vscode.window.createTerminal(`Zoo: install ${packageName}`);
+  terminal.show();
+  terminal.sendText(`brew install ${packageName}`);
+  void vscode.window.showInformationMessage(
+    "Zoo Code Speech: when the install finishes, click Zoo to start recording.",
+  );
 }
 
 async function promptForGroqKey(): Promise<void> {
@@ -366,7 +423,12 @@ function micLevelColor(level: number): string {
   return `#${channels.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
 }
 
-function buildPanel(state: State, lastValidTranscript: string | undefined, groqKeySet: boolean): vscode.MarkdownString {
+function buildPanel(
+  state: State,
+  lastValidTranscript: string | undefined,
+  groqKeySet: boolean,
+  recordingToolMissing: boolean,
+): vscode.MarkdownString {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
   const usesGroq = config.get<string>("provider", "groq") === "groq";
   const executable = config.get<string>("whisperExecutable", "whisper-cli.exe").trim();
@@ -395,10 +457,13 @@ function buildPanel(state: State, lastValidTranscript: string | undefined, groqK
   if (!usesGroq) {
     actions.push(`[$(cloud-download) Download whisper](command:${DOWNLOAD_WHISPER})`);
   }
+  if (process.platform === "darwin" && recordingToolMissing) {
+    actions.push(`[$(cloud-download) Install recording tool](command:${INSTALL_RECORDER})`);
+  }
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY, DOWNLOAD_WHISPER] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY, DOWNLOAD_WHISPER, INSTALL_RECORDER] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);

@@ -1,5 +1,5 @@
+import { spawn, spawnSync, type ChildProcess } from "child_process";
 import { writeFile } from "fs/promises";
-import * as portAudio from "naudiodon";
 import { Readable } from "stream";
 
 const SAMPLE_RATE = 16000;
@@ -12,6 +12,29 @@ const ACTIVITY_RMS_THRESHOLD = 500;
 const QUIET_DBFS = -50;
 const LOUD_DBFS = -15;
 const SUPPORTED_PLATFORMS = new Set(["win32", "darwin", "linux"]);
+
+const MAC_RECORDER_ERROR =
+  "Recording on macOS needs ffmpeg or sox. Install ffmpeg with Homebrew (brew install ffmpeg) or run Zoo Code Speech: Install recording tool.";
+
+type MacRecorderKind = "ffmpeg" | "sox";
+
+// ffmpeg and sox are probed by name on PATH so no command runs during detection.
+export function detectMacRecorder(): MacRecorderKind | undefined {
+  return commandAvailable("ffmpeg", ["-version"])
+    ? "ffmpeg"
+    : commandAvailable("sox", ["--version"])
+      ? "sox"
+      : undefined;
+}
+
+export function hasHomebrew(): boolean {
+  return commandAvailable("brew", ["--version"]);
+}
+
+function commandAvailable(command: string, args: string[]): boolean {
+  const result = spawnSync(command, args, { stdio: "ignore" });
+  return !result.error;
+}
 
 type RecorderStream = Readable & {
   start(): void;
@@ -44,14 +67,7 @@ export class Recorder {
     }
     this.audioPath = audioPath;
 
-    const io = portAudio.AudioIO({
-      inOptions: {
-        channelCount: CHANNELS,
-        sampleFormat: portAudio.SampleFormat16Bit,
-        sampleRate: SAMPLE_RATE,
-        closeOnError: true,
-      },
-    }) as RecorderStream;
+    const io = this.openStream();
     this.io = io;
 
     io.on("data", (chunk: Buffer) => this.onData(chunk));
@@ -79,6 +95,28 @@ export class Recorder {
     }
     this.stopping = true;
     await this.finish();
+  }
+
+  // On macOS the naudiodon PortAudio binding crashes on newer systems, so
+  // recording goes through the ffmpeg or sox command line tool instead.
+  // Windows and Linux keep the original naudiodon path untouched.
+  private openStream(): RecorderStream {
+    if (process.platform === "darwin") {
+      const kind = detectMacRecorder();
+      if (!kind) {
+        throw new Error(MAC_RECORDER_ERROR);
+      }
+      return macRecorderStream(kind);
+    }
+    const portAudio = require("naudiodon") as typeof import("naudiodon");
+    return portAudio.AudioIO({
+      inOptions: {
+        channelCount: CHANNELS,
+        sampleFormat: portAudio.SampleFormat16Bit,
+        sampleRate: SAMPLE_RATE,
+        closeOnError: true,
+      },
+    }) as RecorderStream;
   }
 
   dispose(): void {
@@ -203,4 +241,92 @@ function describeAudioError(error: unknown): string {
     return error.message;
   }
   return String(error);
+}
+
+function macRecorderStream(kind: MacRecorderKind): RecorderStream {
+  const command = kind === "ffmpeg" ? "ffmpeg" : "sox";
+  const args =
+    kind === "ffmpeg"
+      ? [
+          "-hide_banner",
+          "-loglevel",
+          "error",
+          "-f",
+          "avfoundation",
+          "-i",
+          ":0",
+          "-ac",
+          "1",
+          "-ar",
+          String(SAMPLE_RATE),
+          "-f",
+          "s16le",
+          "pipe:1",
+        ]
+      : ["-d", "-c", "1", "-r", String(SAMPLE_RATE), "-b", "16", "-e", "signed-integer", "-t", "raw", "-"];
+  const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"] });
+  const stream = child.stdout as RecorderStream;
+  const stderrTail: string[] = [];
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderrTail.push(chunk.toString("utf8"));
+    if (stderrTail.length > 8) {
+      stderrTail.shift();
+    }
+  });
+  let started = false;
+  stream.start = () => {
+    started = true;
+  };
+  stream.quit = (callback = () => {}) => stopChild(child, callback);
+  stream.abort = () => {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // The process may already be gone.
+    }
+  };
+  child.on("error", (error) => stream.emit("error", error));
+  child.on("exit", (code, signal) => {
+    if (!started) {
+      stream.emit("error", new Error(macRecorderStartError(kind, code, signal, stderrTail.join("").trim())));
+    }
+  });
+  return stream;
+}
+
+function macRecorderStartError(
+  kind: MacRecorderKind,
+  code: number | null,
+  signal: NodeJS.Signals | null,
+  stderr: string,
+): string {
+  const tool = kind === "ffmpeg" ? "ffmpeg" : "sox";
+  if (signal) {
+    return `The microphone recorder (${tool}) stopped with signal ${signal}.`;
+  }
+  const detail = stderr ? ` ${stderr}` : "";
+  return `The microphone recorder (${tool}) exited before recording started (code ${code}).${detail}`;
+}
+
+function stopChild(child: ChildProcess, callback: () => void): void {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    callback();
+    return;
+  }
+  const timer = setTimeout(() => {
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      // The process may already be gone.
+    }
+  }, 2000);
+  child.once("exit", () => {
+    clearTimeout(timer);
+    callback();
+  });
+  try {
+    child.kill("SIGINT");
+  } catch {
+    // The process may already be gone.
+  }
 }
