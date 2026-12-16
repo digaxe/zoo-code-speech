@@ -2,7 +2,7 @@
   "name": "zoo-code-speech-dictation",
   "displayName": "Zoo Code Speech Dictation",
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "publisher": "digaxe",
   "author": "Sikira",
   "license": "MIT",

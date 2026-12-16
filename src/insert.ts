@@ -13,6 +13,24 @@ const PASTE_SETTLE_MS = 200;
 
 let insertInProgress = false;
 
+interface ZooCodeApi {
+  sendMessage?(text: string, images?: unknown[]): Promise<void>;
+  isReady?(): boolean;
+  waitForWebviewLaunch?(timeoutMs: number): Promise<boolean>;
+  sidebarProvider?: {
+    postMessageToWebview?(message: unknown): Promise<void>;
+  };
+}
+
+async function zooCodeApi(): Promise<ZooCodeApi | undefined> {
+  const extension = vscode.extensions.getExtension("zoocodeorganization.zoo-code");
+  if (!extension) {
+    return undefined;
+  }
+  const api = (await extension.activate()) as ZooCodeApi;
+  return api && typeof api.sendMessage === "function" ? api : undefined;
+}
+
 export async function insertIntoZooCodeInput(text: string, send: boolean): Promise<boolean> {
   if (insertInProgress) {
     return false;
@@ -21,6 +39,28 @@ export async function insertIntoZooCodeInput(text: string, send: boolean): Promi
   insertInProgress = true;
 
   try {
+    const api = await zooCodeApi();
+    if (api) {
+      if (send && typeof api.sendMessage === "function") {
+        await api.sendMessage(text);
+        return true;
+      }
+      const provider = api.sidebarProvider;
+      if (provider && typeof provider.postMessageToWebview === "function") {
+        if (typeof api.waitForWebviewLaunch === "function") {
+          await api.waitForWebviewLaunch(15000);
+        }
+        await provider.postMessageToWebview({
+          type: "invoke",
+          invoke: "setChatBoxMessage",
+          text,
+          segments: [{ text, source: "user" }],
+        });
+        await provider.postMessageToWebview({ type: "action", action: "focusInput" });
+        return true;
+      }
+    }
+
     const commands = await vscode.commands.getCommands(true);
     if (!commands.includes(ZOO_FOCUS_INPUT)) {
       void vscode.window.showErrorMessage(
