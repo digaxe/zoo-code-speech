@@ -21,10 +21,21 @@
 
 | Item | Status |
 |---|---|
-| 1, 2, 6, 7, 8 | OK |
+| 1, 2, 6, 7, 8 | OK (with notes below) |
 | 3, 4 Groq | OK |
 | 4 Local whisper + provider selection | OK |
 | 4 Third provider (slot) | OK ([`src/providers.ts`](../src/providers.ts)) |
 | 5 Download whisper | OK |
 | 9 Build workflow | OK |
-| 10 CHANGELOG empty | OK |
+| 10 CHANGELOG empty | Released — CHANGELOG is now active (1.0.0+) |
+
+## Notes (current state)
+
+- Item 1 ("records right away, no configuration"): macOS recording needs `ffmpeg` or
+  `sox` (one-click Homebrew install from the Zoo panel), and Groq needs an API key
+  entered once.
+- Item 2 ("same on all platforms"): macOS records through `ffmpeg`/`sox` instead of
+  `naudiodon`, which crashes on newer macOS.
+- Item 6 (text into Zoo Code chat): inserted through the Zoo Code extension API
+  (`sendMessage` / `setChatBoxMessage`); clipboard and simulated keystrokes remain only
+  as fallback.

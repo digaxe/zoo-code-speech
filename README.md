@@ -28,11 +28,13 @@ Developed and maintained by Sikira. Published by digAXE.
 
 ## Known limitation
 
-Zoo Code has no public API for inserting text into its chat input. Zoo Code Speech
-therefore uses the clipboard and simulated keyboard shortcuts (paste, then Enter for
-Send). If focus moves to another window, the text or Enter may go there. This is a
-known limitation of the current integration. Use Stop (insert only) to review the text
-before sending.
+Text is inserted through the Zoo Code extension API (`sendMessage` /
+`setChatBoxMessage`), so inserting and sending need no special system permissions.
+
+Only if that API is unavailable does the extension fall back to the clipboard and
+simulated keyboard shortcuts (paste, then Enter for Send). In the fallback path, if
+focus moves to another window, the text or Enter may go there. Use Stop (insert only)
+to review the text before sending.
 
 ## Privacy
 
@@ -42,14 +44,15 @@ before sending.
 - Temporary recordings are deleted after the text is inserted. After a failure the
   recording is kept so you can retry or discard it.
 - The last transcript is kept in memory for recovery.
-- Inserting text temporarily uses the system clipboard and restores its previous content.
+- Only in the clipboard fallback path, inserting temporarily uses the system clipboard
+  and restores its previous content.
 
 ## Platform notes
 
 | Problem | Solution |
 |---|---|
-| Linux: the text is not inserted and `xdotool` is reported | Install it: `sudo apt install xdotool`. Works on X11. |
-| macOS: the text is not inserted | Allow VS Code in System Settings → Privacy & Security → Accessibility, and Microphone. |
+| Linux: the text is not inserted and `xdotool` is reported | The Zoo Code API path was unavailable and the clipboard fallback ran. Install `xdotool`: `sudo apt install xdotool`. Works on X11. |
+| macOS: the text is not inserted | The Zoo Code API path was unavailable and the clipboard fallback ran. Allow VS Code in System Settings → Privacy & Security → Accessibility. (Microphone is always needed for recording.) |
 | macOS: recording does not start | Recording needs `ffmpeg` (or `sox`). Use the Install button shown by the extension, or run `brew install ffmpeg`. |
 | ARM machines (Windows/Linux) | Local whisper has no prebuilt engine for them — a knowingly accepted trade-off, not addressed for now. |
 
