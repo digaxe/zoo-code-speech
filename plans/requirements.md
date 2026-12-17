@@ -27,7 +27,7 @@
 | 4 Third provider (slot) | OK ([`src/providers.ts`](../src/providers.ts)) |
 | 5 Download whisper | OK |
 | 9 Build workflow | OK |
-| 10 CHANGELOG empty | Released — CHANGELOG is now active (1.0.0+) |
+| 10 CHANGELOG | Released — CHANGELOG is active (1.0.7) |
 
 ## Notes (current state)
 
