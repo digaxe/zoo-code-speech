@@ -1,5 +1,17 @@
 # Change Log
 
+## 1.0.10 - 2026-12-26
+
+- Added Disable Auto Run in the Zoo panel. Fixed the status bar order so the Run button stays before the right separator when it is shown or hidden.
+
+## 1.0.9 - 2026-12-26
+
+- The Zoo panel now always shows the Auto Run state: it offers Enable Auto Run when off and Add automatic Run / Clear Auto Runs when on.
+
+## 1.0.8 - 2026-12-26
+
+- Added Auto Run: an optional Run button in the status bar that approves the next Zoo Code command prompts automatically, with a remaining count and Clear Auto Runs in the Zoo panel.
+
 ## 1.0.7 - 2026-12-17
 
 - Updated the README to describe the Zoo Code API insertion path and completed the change log entries for 1.0.1 – 1.0.4.

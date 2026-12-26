@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { basename, join } from "path";
 import * as vscode from "vscode";
+import { autoRunEnabled, clearAutoRunCount, getAutoRunCount, incrementAutoRunCount, onAutoRunChanged, startAutoRun } from "./autoRun";
 import { insertIntoZooCodeInput } from "./insert";
 import { createProvider, providerLabel } from "./providers";
 import { detectMacRecorder, hasHomebrew, Recorder } from "./recorder";
@@ -16,6 +17,10 @@ const SET_GROQ_API_KEY = "zooCodeSpeech.setGroqApiKey";
 const RESTORE_LAST_TRANSCRIPT = "zooCodeSpeech.restoreLastTranscript";
 const DOWNLOAD_WHISPER = "zooCodeSpeech.downloadWhisper";
 const INSTALL_RECORDER = "zooCodeSpeech.installRecorder";
+const INCREMENT_AUTO_RUN = "zooCodeSpeech.incrementAutoRun";
+const CLEAR_AUTO_RUNS = "zooCodeSpeech.clearAutoRuns";
+const ENABLE_AUTO_RUN = "zooCodeSpeech.enableAutoRun";
+const DISABLE_AUTO_RUN = "zooCodeSpeech.disableAutoRun";
 const GROQ_API_KEY_SECRET = "zooCodeSpeech.groqApiKey";
 const disabledColor = new vscode.ThemeColor("disabledForeground");
 // Smoothed levels below QUIET_LEVEL show the plain mic icon. Levels from QUIET_LEVEL to FULL_LEVEL
@@ -51,6 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let micLevelAt = 0;
   let groqKeySet = true;
   let recordingToolMissing = false;
+  let runShown = false;
   const alignment = vscode.StatusBarAlignment.Right;
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
@@ -59,6 +65,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const recordButton = vscode.window.createStatusBarItem("zooCodeSpeech.record", alignment, priority);
   const stopButton = vscode.window.createStatusBarItem("zooCodeSpeech.stop", alignment, priority);
   const sendButton = vscode.window.createStatusBarItem("zooCodeSpeech.send", alignment, priority);
+  const runButton = vscode.window.createStatusBarItem("zooCodeSpeech.run", alignment, priority);
   const rightSeparator = vscode.window.createStatusBarItem("zooCodeSpeech.rightSeparator", alignment, priority);
   leftSeparator.name = "Zoo: Left Separator";
   rightSeparator.name = "Zoo: Right Separator";
@@ -75,6 +82,8 @@ export function activate(context: vscode.ExtensionContext): void {
   stopButton.text = "$(debug-stop)";
   sendButton.name = "Zoo: Send Recording";
   sendButton.text = "$(arrow-up)";
+  runButton.name = "Zoo: Auto Run";
+  runButton.text = "Run";
 
   async function refreshGroqKeyStatus(): Promise<void> {
     groqKeySet = Boolean((await context.secrets.get(GROQ_API_KEY_SECRET))?.trim());
@@ -86,9 +95,11 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   function updateButtons(): void {
+    const autoRunOn = autoRunEnabled();
+    const autoRuns = getAutoRunCount();
     recordButton.command = state === "idle" ? START_RECORDING : undefined;
     updateMicIndicator();
-    recordButton.tooltip = buildPanel(state, lastValidTranscript, groqKeySet, recordingToolMissing);
+    recordButton.tooltip = buildPanel(state, lastValidTranscript, groqKeySet, recordingToolMissing, autoRunOn, autoRuns);
     stopButton.command = state === "recording" || state === "retry" ? STOP_RECORDING : undefined;
     stopButton.color = stopButton.command ? undefined : disabledColor;
     stopButton.tooltip = state === "recording" ? "Stop and transcribe" :
@@ -97,6 +108,13 @@ export function activate(context: vscode.ExtensionContext): void {
     sendButton.color = sendButton.command ? undefined : disabledColor;
     sendButton.tooltip = state === "recording" ? "Transcribe and send" :
       state === "retry" ? "Retry transcription or insertion and send" : "Start recording first";
+    runButton.command = autoRunOn ? INCREMENT_AUTO_RUN : undefined;
+    runButton.color = autoRunOn ? undefined : disabledColor;
+    runButton.text = autoRuns > 0 ? `Run (${autoRuns})` : "Run";
+    runButton.tooltip = autoRunOn
+      ? "Add one automatic Run for the next Zoo Code command prompt"
+      : "Enable Zoo Code Speech: Auto Run Enabled in Settings to show this button";
+    showStatusItems(autoRunOn);
   }
 
   function updateMicIndicator(): void {
@@ -290,7 +308,23 @@ export function activate(context: vscode.ExtensionContext): void {
     await insertIntoZooCodeInput(lastValidTranscript, false);
   }
 
-  const items = [leftSeparator, micItem, recordButton, stopButton, sendButton, rightSeparator];
+  const items = [leftSeparator, micItem, recordButton, stopButton, sendButton, runButton, rightSeparator];
+  // Re-show every item in a fixed order when the Run button visibility changes,
+  // otherwise VS Code appends the re-shown item after the right separator.
+  function showStatusItems(autoRunOn: boolean): void {
+    if (autoRunOn === runShown) {
+      return;
+    }
+    runShown = autoRunOn;
+    for (const item of items) {
+      item.hide();
+    }
+    for (const item of items) {
+      if (item !== runButton || autoRunOn) {
+        item.show();
+      }
+    }
+  }
   context.subscriptions.push(
     ...items,
     { dispose: () => { disposed = true; recorder?.dispose(); void cleanup().catch(reportError); } },
@@ -299,6 +333,22 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand(SEND_RECORDING, sendRecording),
     vscode.commands.registerCommand(DISCARD_RECORDING, discardRecording),
     vscode.commands.registerCommand(RESTORE_LAST_TRANSCRIPT, restoreLastTranscript),
+    vscode.commands.registerCommand(INCREMENT_AUTO_RUN, () => {
+      if (autoRunEnabled()) {
+        incrementAutoRunCount();
+      }
+    }),
+    vscode.commands.registerCommand(CLEAR_AUTO_RUNS, () => clearAutoRunCount()),
+    vscode.commands.registerCommand(ENABLE_AUTO_RUN, async () => {
+      const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+      await config.update("autoRunEnabled", true, vscode.ConfigurationTarget.Global);
+      updateButtons();
+    }),
+    vscode.commands.registerCommand(DISABLE_AUTO_RUN, async () => {
+      const config = vscode.workspace.getConfiguration("zooCodeSpeech");
+      await config.update("autoRunEnabled", false, vscode.ConfigurationTarget.Global);
+      updateButtons();
+    }),
     vscode.commands.registerCommand(OPEN_SETTINGS, () =>
       vscode.commands.executeCommand("workbench.action.openSettings", "zooCodeSpeech"),
     ),
@@ -336,10 +386,15 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
   refreshRecordingTool();
-  updateButtons();
+  onAutoRunChanged(updateButtons);
+  runShown = autoRunEnabled();
   for (const item of items) {
-    item.show();
+    if (item !== runButton || runShown) {
+      item.show();
+    }
   }
+  updateButtons();
+  void startAutoRun();
   void refreshGroqKeyStatus().then(() => {
     if (groqSelected() && !groqKeySet) {
       void promptForGroqKey();
@@ -428,6 +483,8 @@ function buildPanel(
   lastValidTranscript: string | undefined,
   groqKeySet: boolean,
   recordingToolMissing: boolean,
+  autoRunOn: boolean,
+  autoRuns: number,
 ): vscode.MarkdownString {
   const config = vscode.workspace.getConfiguration("zooCodeSpeech");
   const usesGroq = config.get<string>("provider", "groq") === "groq";
@@ -460,10 +517,17 @@ function buildPanel(
   if (process.platform === "darwin" && recordingToolMissing) {
     actions.push(`[$(cloud-download) Install recording tool](command:${INSTALL_RECORDER})`);
   }
+  if (autoRunOn) {
+    actions.push(`[$(play) Add automatic Run](command:${INCREMENT_AUTO_RUN})`);
+    actions.push(`[$(trash) Clear Auto Runs](command:${CLEAR_AUTO_RUNS})`);
+    actions.push(`[$(circle-slash) Disable Auto Run](command:${DISABLE_AUTO_RUN})`);
+  } else {
+    actions.push(`[$(check) Enable Auto Run](command:${ENABLE_AUTO_RUN})`);
+  }
   actions.push(`[$(gear) Open settings](command:${OPEN_SETTINGS})`);
 
   const panel = new vscode.MarkdownString("", true);
-  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY, DOWNLOAD_WHISPER, INSTALL_RECORDER] };
+  panel.isTrusted = { enabledCommands: [START_RECORDING, STOP_RECORDING, SEND_RECORDING, DISCARD_RECORDING, OPEN_SETTINGS, RESTORE_LAST_TRANSCRIPT, SET_GROQ_API_KEY, DOWNLOAD_WHISPER, INSTALL_RECORDER, INCREMENT_AUTO_RUN, CLEAR_AUTO_RUNS, ENABLE_AUTO_RUN, DISABLE_AUTO_RUN] };
   panel.supportThemeIcons = true;
   panel.appendMarkdown(`### $(mic) Zoo Code Speech\n\n`);
   panel.appendMarkdown(`**Status:** ${STATE_STATUS[state]}\n\n`);
@@ -477,6 +541,7 @@ function buildPanel(
     panel.appendMarkdown(`**Executable:** \`${executable ? basename(executable) : "_not set_"}\`\n\n`);
   }
   panel.appendMarkdown(`**Language:** \`${language}\`\n\n`);
+  panel.appendMarkdown(`**Auto Runs:** ${autoRunOn ? autoRuns : "off"}\n\n`);
   panel.appendMarkdown(`---\n\n`);
   panel.appendMarkdown(actions.map((action) => `- ${action}`).join("\n"));
   return panel;

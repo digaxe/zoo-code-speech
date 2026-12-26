@@ -26,6 +26,19 @@ Developed and maintained by Sikira. Published by digAXE.
 - Auto-stop: the **Auto Stop Enabled** setting (off by default) stops
   recording after silence (duration in **Silence Timeout Seconds**).
 
+## Auto Run
+
+When **Auto Run Enabled** is on (off by default), a **Run** button appears in the
+status bar next to the other Zoo Code Speech buttons. Each click adds one
+automatic approval. When Zoo Code shows its **Run** button for a command prompt,
+the extension clicks it for you and uses one approval. If you clicked Run five
+times, the next five Zoo Code Run prompts are approved automatically.
+
+The Zoo button hover panel always shows the Auto Run state: when it is off it
+offers **Enable Auto Run**, and when it is on it shows how many automatic runs
+are left plus **Add automatic Run**, **Clear Auto Runs** and **Disable Auto Run**.
+The counter is kept in memory and resets to zero on restart.
+
 ## Known limitation
 
 Text is inserted through the Zoo Code extension API (`sendMessage` /

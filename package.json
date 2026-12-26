@@ -2,7 +2,7 @@
   "name": "zoo-code-speech-dictation",
   "displayName": "Zoo Code Speech Dictation",
   "description": "Record speech and insert the transcription into the Zoo Code chat input.",
-  "version": "1.0.7",
+  "version": "1.0.10",
   "publisher": "digaxe",
   "author": "Sikira",
   "license": "MIT",
@@ -72,6 +72,22 @@
         "command": "zooCodeSpeech.installRecorder",
         "title": "Zoo Code Speech: Install recording tool (macOS)",
         "icon": "$(cloud-download)"
+      },
+      {
+        "command": "zooCodeSpeech.incrementAutoRun",
+        "title": "Zoo Code Speech: Add automatic Run"
+      },
+      {
+        "command": "zooCodeSpeech.clearAutoRuns",
+        "title": "Zoo Code Speech: Clear automatic Runs"
+      },
+      {
+        "command": "zooCodeSpeech.enableAutoRun",
+        "title": "Zoo Code Speech: Enable Auto Run"
+      },
+      {
+        "command": "zooCodeSpeech.disableAutoRun",
+        "title": "Zoo Code Speech: Disable Auto Run"
       }
     ],
     "configuration": [
@@ -157,6 +173,18 @@
             "scope": "application",
             "order": 1,
             "description": "Brighten the microphone icon in the status bar with the live input level while recording."
+          }
+        }
+      },
+      {
+        "title": "Zoo Code Speech: Auto Run",
+        "properties": {
+          "zooCodeSpeech.autoRunEnabled": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "order": 1,
+            "description": "Show the Run button in the status bar and let it approve Zoo Code command prompts automatically. When off, the Run button is hidden and nothing is approved automatically."
           }
         }
       }

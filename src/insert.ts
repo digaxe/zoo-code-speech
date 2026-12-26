@@ -13,16 +13,24 @@ const PASTE_SETTLE_MS = 200;
 
 let insertInProgress = false;
 
-interface ZooCodeApi {
+export interface ZooCodeTask {
+  taskAsk?: { ask?: string; ts?: number };
+  taskStatus?: string;
+}
+
+export interface ZooCodeApi {
   sendMessage?(text: string, images?: unknown[]): Promise<void>;
+  approveCurrentAsk?(): Promise<void> | void;
   isReady?(): boolean;
   waitForWebviewLaunch?(timeoutMs: number): Promise<boolean>;
+  on?(event: string, listener: (...args: unknown[]) => void): unknown;
   sidebarProvider?: {
     postMessageToWebview?(message: unknown): Promise<void>;
+    getCurrentTask?(): ZooCodeTask | undefined;
   };
 }
 
-async function zooCodeApi(): Promise<ZooCodeApi | undefined> {
+export async function zooCodeApi(): Promise<ZooCodeApi | undefined> {
   const extension = vscode.extensions.getExtension("zoocodeorganization.zoo-code");
   if (!extension) {
     return undefined;
