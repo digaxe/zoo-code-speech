@@ -1,5 +1,9 @@
 # Change Log
 
+## 1.0.11 - 2026-12-27
+
+- Fixed status bar initialization so the Run button and item order are applied on startup through the same update path used when Auto Run changes.
+
 ## 1.0.10 - 2026-12-26
 
 - Added Disable Auto Run in the Zoo panel. Fixed the status bar order so the Run button stays before the right separator when it is shown or hidden.

@@ -56,7 +56,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let micLevelAt = 0;
   let groqKeySet = true;
   let recordingToolMissing = false;
-  let runShown = false;
+  let runShown: boolean | undefined;
   const alignment = vscode.StatusBarAlignment.Right;
   // VS Code keeps same-priority items from this extension in the order they are shown.
   const priority = 100;
@@ -309,7 +309,7 @@ export function activate(context: vscode.ExtensionContext): void {
   }
 
   const items = [leftSeparator, micItem, recordButton, stopButton, sendButton, runButton, rightSeparator];
-  // Re-show every item in a fixed order when the Run button visibility changes,
+  // Re-show every item in a fixed order on startup and when the Run button visibility changes,
   // otherwise VS Code appends the re-shown item after the right separator.
   function showStatusItems(autoRunOn: boolean): void {
     if (autoRunOn === runShown) {
@@ -387,12 +387,6 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   refreshRecordingTool();
   onAutoRunChanged(updateButtons);
-  runShown = autoRunEnabled();
-  for (const item of items) {
-    if (item !== runButton || runShown) {
-      item.show();
-    }
-  }
   updateButtons();
   void startAutoRun();
   void refreshGroqKeyStatus().then(() => {
